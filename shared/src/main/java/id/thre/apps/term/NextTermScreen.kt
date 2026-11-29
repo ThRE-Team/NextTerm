@@ -95,6 +95,7 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.util.Locale
 
+@OptIn(ExperimentalFoundationApi::class)
 private val NoOpBringIntoViewSpec = object : BringIntoViewSpec {
     override fun calculateScrollDistance(
         offset: Float,
