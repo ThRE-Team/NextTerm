@@ -51,8 +51,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import id.thre.apps.term.AppModel
-import id.thre.apps.term.BackupEngine
 import id.thre.apps.ui.NextBackgroundBox
 import id.thre.apps.ui.NextCard
 import id.thre.apps.ui.NextSearchTopBar
@@ -65,8 +63,18 @@ import org.json.JSONObject
 import java.io.DataOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private const val BACKUP_DIR = "/sdcard/NextTerm/Back-UP/"
+
+data class AppModel(
+    val appName: String,
+    val packageName: String,
+    val versionName: String?,
+    val versionCode: Int
+)
 
 private data class BackupHistoryEntry(
     val timeStamp: String,
@@ -1152,6 +1160,183 @@ private fun BackupCheckRow(
     }
 }
 
+private object BackupEngine {
+    private const val ROOT_BACKUP_DIR = "/sdcard/NextTerm/Back-UP"
+
+    fun backupApp(
+        context: Context,
+        pkgName: String,
+        backupApk: Boolean,
+        backupData: Boolean,
+        backupMedia: Boolean,
+        backupObb: Boolean
+    ): Boolean {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val outDir = "$ROOT_BACKUP_DIR/$pkgName"
+        val pm = context.packageManager
+        val appLabel = runCatching {
+            val info = pm.getApplicationInfo(pkgName, 0)
+            info.loadLabel(pm).toString()
+        }.getOrDefault(pkgName)
+        val pInfo = runCatching {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(pkgName, 0)
+        }.getOrNull()
+        val vName = pInfo?.versionName ?: "1.0"
+        @Suppress("DEPRECATION")
+        val vCode = pInfo?.versionCode ?: 1
+
+        val cmds = mutableListOf(
+            "mkdir -p '$outDir'",
+            "TMP_DIR='/data/local/tmp/nextbackup_$pkgName'",
+            "rm -rf \"\$TMP_DIR\" && mkdir -p \"\$TMP_DIR\""
+        )
+
+        var hasApk = false
+        var hasData = false
+        var hasMedia = false
+        var hasObb = false
+
+        if (backupApk) {
+            cmds.add(
+                "APK_DIRS=\$(pm path '$pkgName' | sed 's/^package://' | xargs -r -n1 dirname | sort -u); " +
+                    "if [ -n \"\$APK_DIRS\" ]; then tar -cf \"\$TMP_DIR/apk.tar\" -C / \${APK_DIRS#/} 2>/dev/null || true; fi"
+            )
+            hasApk = true
+        }
+        if (backupData) {
+            cmds.add(
+                "if [ -d '/data/data/$pkgName' ]; then tar -cf \"\$TMP_DIR/data.tar\" -C /data/data '$pkgName' 2>/dev/null || true; fi"
+            )
+            hasData = true
+        }
+        if (backupMedia) {
+            cmds.add(
+                "if [ -d '/sdcard/Android/data/$pkgName' ]; then tar -cf \"\$TMP_DIR/media.tar\" -C /sdcard/Android/data '$pkgName' 2>/dev/null || true; fi"
+            )
+            hasMedia = true
+        }
+        if (backupObb) {
+            cmds.add(
+                "if [ -d '/sdcard/Android/obb/$pkgName' ]; then tar -cf \"\$TMP_DIR/obb.tar\" -C /sdcard/Android/obb '$pkgName' 2>/dev/null || true; fi"
+            )
+            hasObb = true
+        }
+
+        cmds.add("tar -czf '$outDir/backup_${stamp}.tar.gz' -C \"\$TMP_DIR\" . && rm -rf \"\$TMP_DIR\"")
+
+        val ok = runSuCommands(cmds)
+        if (!ok) return false
+
+        return runCatching {
+            val dirFile = File(outDir)
+            if (!dirFile.exists()) dirFile.mkdirs()
+            val json = JSONObject().apply {
+                put("app_name", appLabel)
+                put("package_name", pkgName)
+                put("version_name", vName)
+                put("version_code", vCode)
+                put("backup_date", stamp)
+                put("modules", JSONObject().apply {
+                    put("apk", hasApk)
+                    put("data", hasData)
+                    put("media", hasMedia)
+                    put("obb", hasObb)
+                })
+            }
+            File(dirFile, "backup_${stamp}.json").writeText(json.toString(2), Charsets.UTF_8)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun restoreApp(
+        pkgName: String,
+        timeStamp: String,
+        restoreApk: Boolean,
+        restoreData: Boolean,
+        restoreMedia: Boolean,
+        restoreObb: Boolean
+    ): Boolean {
+        val archivePath = "$ROOT_BACKUP_DIR/$pkgName/backup_${timeStamp}.tar.gz"
+        if (!File(archivePath).exists()) return false
+
+        val cmds = mutableListOf(
+            "TMP_DIR='/data/local/tmp/nextrestore_$pkgName'",
+            "rm -rf \"\$TMP_DIR\" && mkdir -p \"\$TMP_DIR\"",
+            "tar -xzf '$archivePath' -C \"\$TMP_DIR\"",
+            "am force-stop '$pkgName' 2>/dev/null || true"
+        )
+
+        if (restoreApk) {
+            cmds.add(
+                "if [ -f \"\$TMP_DIR/apk.tar\" ]; then " +
+                    "mkdir -p \"\$TMP_DIR/apk_extract\" && tar -xf \"\$TMP_DIR/apk.tar\" -C \"\$TMP_DIR/apk_extract\"; " +
+                    "APKS=\$(find \"\$TMP_DIR/apk_extract\" -name '*.apk' -type f); " +
+                    "if [ -n \"\$APKS\" ]; then pm install -r -d -g \$APKS; fi; " +
+                    "fi"
+            )
+        }
+        if (restoreData) {
+            cmds.add(
+                "if [ -f \"\$TMP_DIR/data.tar\" ]; then " +
+                    "UID_VAL=\$(dumpsys package '$pkgName' | grep -m1 'userId=' | grep -oE '[0-9]+'); " +
+                    "tar -xf \"\$TMP_DIR/data.tar\" -C /data/data; " +
+                    "if [ -n \"\$UID_VAL\" ]; then chown -R \"\$UID_VAL:\$UID_VAL\" '/data/data/$pkgName'; fi; " +
+                    "fi"
+            )
+        }
+        if (restoreMedia) {
+            cmds.add(
+                "if [ -f \"\$TMP_DIR/media.tar\" ]; then " +
+                    "mkdir -p '/sdcard/Android/data' && tar -xf \"\$TMP_DIR/media.tar\" -C /sdcard/Android/data; " +
+                    "fi"
+            )
+        }
+        if (restoreObb) {
+            cmds.add(
+                "if [ -f \"\$TMP_DIR/obb.tar\" ]; then " +
+                    "mkdir -p '/sdcard/Android/obb' && tar -xf \"\$TMP_DIR/obb.tar\" -C /sdcard/Android/obb; " +
+                    "fi"
+            )
+        }
+
+        cmds.add("rm -rf \"\$TMP_DIR\"")
+        return runSuCommands(cmds)
+    }
+
+    fun deleteBackup(pkgName: String, timeStamp: String): Boolean {
+        val dir = File("$ROOT_BACKUP_DIR/$pkgName")
+        val gz = File(dir, "backup_${timeStamp}.tar.gz")
+        val json = File(dir, "backup_${timeStamp}.json")
+        val delGz = if (gz.exists()) gz.delete() else true
+        val delJson = if (json.exists()) json.delete() else true
+        return delGz && delJson
+    }
+
+    private fun runSuCommands(commands: List<String>): Boolean {
+        var process: Process? = null
+        var os: DataOutputStream? = null
+        return try {
+            process = Runtime.getRuntime().exec("su")
+            os = DataOutputStream(process.outputStream)
+            for (cmd in commands) {
+                os.writeBytes("$cmd\n")
+            }
+            os.writeBytes("exit\n")
+            os.flush()
+            process.waitFor() == 0
+        } catch (_: Exception) {
+            false
+        } finally {
+            try {
+                os?.close()
+                process?.destroy()
+            } catch (_: Exception) {
+            }
+        }
+    }
+}
+
 private fun loadAppIconImageBitmap(context: Context, packageName: String): ImageBitmap? {
     return try {
         val drawable: Drawable = context.packageManager.getApplicationIcon(packageName)
@@ -1375,11 +1560,11 @@ private fun spoofPlayStoreInstaller(pkgName: String): Boolean {
                     chown 1000:1000 "${'$'}SRC"
                     chmod 640 "${'$'}SRC"
                     chcon u:object_r:system_data_file:s0 "${'$'}SRC" 2>/dev/null
-                    rm -f "${'$'}TMP_XML" "${'$'}{TMP_XML}.new" "${'$'}TMP_ABX"
+                    rm -f "${'$'}TMP_XML" "${'$'}TMP_XML}.new" "${'$'}TMP_ABX"
                     exit 0
                 else
                     cp -f "${'$'}{SRC}.bak" "${'$'}SRC"
-                    rm -f "${'$'}TMP_XML" "${'$'}{TMP_XML}.new" "${'$'}TMP_ABX"
+                    rm -f "${'$'}TMP_XML" "${'$'}TMP_XML}.new" "${'$'}TMP_ABX"
                     exit 1
                 fi
             else
