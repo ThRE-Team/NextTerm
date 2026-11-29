@@ -25,34 +25,27 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.edit
-import com.ramcosta.composedestinations.generated.destinations.NextBackupScreenDestination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import id.thre.apps.manager.BuildConfig
-import id.thre.apps.manager.R
 import id.thre.apps.ui.NextCard
 import id.thre.apps.ui.rememberNextBorder
 import java.io.File
 import kotlin.math.roundToInt
 
-@Preview
 @Composable
 fun Enjoy(
-    navigator: DestinationsNavigator? = null,
+    onOpenBackup: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null
 ) {
     val cardBorder = rememberNextBorder()
@@ -70,14 +63,12 @@ fun Enjoy(
         ) {
             EnjoyContent()
 
-            if (navigator != null) {
+            if (onOpenBackup != null) {
                 Spacer(modifier = Modifier.height(14.dp))
                 FilledTonalButton(
                     onClick = {
                         onDismiss?.invoke()
-                        navigator.navigate(NextBackupScreenDestination) {
-                            launchSingleTop = true
-                        }
+                        onOpenBackup()
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
@@ -103,7 +94,7 @@ fun Enjoy(
 
 @Composable
 fun AboutDialog(
-    navigator: DestinationsNavigator? = null,
+    onOpenBackup: (() -> Unit)? = null,
     dismiss: () -> Unit
 ) {
     Dialog(
@@ -114,7 +105,7 @@ fun AboutDialog(
             dialogWindow?.setDimAmount(0.15f)
         }
         Enjoy(
-            navigator = navigator,
+            onOpenBackup = onOpenBackup,
             onDismiss = dismiss
         )
     }
@@ -122,19 +113,39 @@ fun AboutDialog(
 
 @Composable
 private fun EnjoyContent() {
+    val context = LocalContext.current
+    val packageInfo = remember(context) {
+        runCatching {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }.getOrNull()
+    }
+    val appName = remember(context) {
+        runCatching {
+            val appInfo = context.applicationInfo
+            context.packageManager.getApplicationLabel(appInfo).toString().ifBlank { "NextTerm" }
+        }.getOrDefault("NextTerm")
+    }
+    val versionText = remember(packageInfo) {
+        val vName = packageInfo?.versionName ?: "1.0"
+        @Suppress("DEPRECATION")
+        val vCode = packageInfo?.longVersionCode ?: 1L
+        "$vName ($vCode)"
+    }
+
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 modifier = Modifier.size(40.dp),
-                color = colorResource(id = R.color.ic_launcher_background),
+                color = MaterialTheme.colorScheme.primaryContainer,
                 shape = CircleShape
             ) {
                 Image(
-                    painter = painterResource(id = R.mipmap.ic_launcher_foreground),
+                    painter = painterResource(id = android.R.drawable.sym_def_app_icon),
                     contentDescription = "icon",
-                    modifier = Modifier.scale(1.5f)
+                    modifier = Modifier.scale(1.2f)
                 )
             }
 
@@ -142,14 +153,14 @@ private fun EnjoyContent() {
 
             Column {
                 Text(
-                    text = stringResource(id = R.string.aaa_app_name),
+                    text = appName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 18.sp
                 )
 
                 Text(
-                    text = BuildConfig.VERSION_NAME,
+                    text = versionText,
                     style = MaterialTheme.typography.bodySmall,
                     fontSize = 14.sp
                 )
@@ -157,7 +168,7 @@ private fun EnjoyContent() {
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = stringResource(id = R.string.aaa_linex_project),
+                    text = "linex Project",
                     style = MaterialTheme.typography.bodySmall,
                     fontSize = 14.sp
                 )
@@ -227,7 +238,6 @@ fun EnjoyCustomizationSection() {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // --- Home Layout ---
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -268,7 +278,6 @@ fun EnjoyCustomizationSection() {
         if (homeStyle == "next_manager") {
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-            // --- Background & Opacity ---
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -340,7 +349,6 @@ fun EnjoyCustomizationSection() {
                 }
             }
 
-            // --- Card Border ---
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
