@@ -51,19 +51,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import id.thre.apps.term.AppModel
 import id.thre.apps.term.BackupEngine
-import id.thre.apps.ui.LocalNavBarEnabled
-import id.thre.apps.ui.LocalScrollState
 import id.thre.apps.ui.NextBackgroundBox
 import id.thre.apps.ui.NextCard
 import id.thre.apps.ui.NextSearchTopBar
 import id.thre.apps.ui.rememberNextBorder
 import id.thre.apps.ui.rememberNextVisualConfig
-import id.thre.apps.ui.rememberScrollConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,9 +78,10 @@ private data class BackupHistoryEntry(
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Destination<RootGraph>
 @Composable
-fun NextBackupScreen(navigator: DestinationsNavigator) {
+fun NextBackupScreen(
+    onBack: () -> Unit = {}
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -94,23 +89,8 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
 
     val cardBorder = rememberNextBorder()
     val config = rememberNextVisualConfig()
+    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
 
-    val bottomBarScrollState = LocalScrollState.current
-    val navBarEnabled = LocalNavBarEnabled.current
-    val isNavBarHidden = (bottomBarScrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
-    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-        if (isNavBarHidden) 16.dp else 112.dp
-
-    val bottomBarScrollConnection = if (bottomBarScrollState != null) {
-        rememberScrollConnection(
-            isScrollingDown = bottomBarScrollState.isScrollingDown,
-            scrollOffset = bottomBarScrollState.scrollOffset,
-            previousScrollOffset = bottomBarScrollState.previousScrollOffset,
-            threshold = 30f
-        )
-    } else null
-
-    // States
     var isShowingArchived by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var installedApps by remember { mutableStateOf<List<AppModel>>(emptyList()) }
@@ -118,11 +98,9 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
     var isInitialLoading by remember { mutableStateOf(true) }
     var loadingMessage by remember { mutableStateOf<String?>(null) }
 
-    // Permission & Root Dialog States
     var showStoragePermissionDialog by remember { mutableStateOf(false) }
     var showRootDeniedDialog by remember { mutableStateOf(false) }
 
-    // Action Dialog States
     var selectedAppForBackup by remember { mutableStateOf<AppModel?>(null) }
     var selectedPkgForHistory by remember { mutableStateOf<String?>(null) }
     var historyListForPkg by remember { mutableStateOf<List<BackupHistoryEntry>>(emptyList()) }
@@ -150,7 +128,6 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
         }
     }
 
-    // Check All Files Access on Resume
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -185,7 +162,7 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
                     onSearchTextChange = { searchQuery = it },
                     onClearClick = { searchQuery = "" },
                     pillBorder = cardBorder,
-                    onBack = { navigator.popBackStack() },
+                    onBack = onBack,
                     actions = {
                         IconButton(
                             onClick = { refreshAllData() },
@@ -207,15 +184,7 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .let { mod ->
-                        if (bottomBarScrollConnection != null) {
-                            mod
-                                .nestedScroll(bottomBarScrollConnection)
-                                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        } else {
-                            mod.nestedScroll(scrollBehavior.nestedScrollConnection)
-                        }
-                    },
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -224,7 +193,6 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 1. Mode Switcher Card (Bento Style matching NextHome)
                 item {
                     NextBackupModeSelector(
                         isShowingArchived = isShowingArchived,
@@ -240,7 +208,6 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
                     )
                 }
 
-                // 2. Content State
                 if (isInitialLoading) {
                     item {
                         Box(
@@ -378,9 +345,6 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
         }
     }
 
-    // --- DIALOGS ---
-
-    // 1. Storage Permission Dialog (Android 11+)
     if (showStoragePermissionDialog) {
         AlertDialog(
             onDismissRequest = { },
@@ -407,14 +371,13 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { navigator.popBackStack() }) {
+                TextButton(onClick = onBack) {
                     Text("EXIT")
                 }
             }
         )
     }
 
-    // 2. Root Access Denied Dialog
     if (showRootDeniedDialog) {
         AlertDialog(
             onDismissRequest = { },
@@ -429,14 +392,13 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { navigator.popBackStack() }) {
+                TextButton(onClick = onBack) {
                     Text("EXIT")
                 }
             }
         )
     }
 
-    // 3. Backup Options Multi-Choice Dialog
     selectedAppForBackup?.let { app ->
         val pkgName = app.packageName
         val hasMedia = remember(pkgName) {
@@ -530,7 +492,6 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
         )
     }
 
-    // 4. Select Backup History Dialog
     selectedPkgForHistory?.let { pkgName ->
         AlertDialog(
             onDismissRequest = { selectedPkgForHistory = null },
@@ -595,7 +556,6 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
         )
     }
 
-    // 5. Choose Action for Selected Date (Restore or Delete)
     selectedHistoryAction?.let { (pkgName, entry) ->
         AlertDialog(
             onDismissRequest = { selectedHistoryAction = null },
@@ -674,7 +634,6 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
         )
     }
 
-    // 6. Restore Components Multi-Choice Dialog
     selectedRestoreEntry?.let { (pkgName, entry) ->
         var restoreApk by remember { mutableStateOf(entry.hasApk) }
         var restoreData by remember { mutableStateOf(entry.hasData) }
@@ -751,7 +710,6 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
         )
     }
 
-    // 7. Confirm Single Archive Deletion Dialog
     selectedDeleteConfirm?.let { (pkgName, timeStamp) ->
         AlertDialog(
             onDismissRequest = { selectedDeleteConfirm = null },
@@ -789,7 +747,6 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
         )
     }
 
-    // 8. Blocking Progress Dialog
     loadingMessage?.let { msg ->
         AlertDialog(
             onDismissRequest = { },
@@ -807,7 +764,6 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
         )
     }
 
-    // 9. Spoof Installer Reboot Prompt
     showSpoofRebootDialog?.let { appName ->
         AlertDialog(
             onDismissRequest = { showSpoofRebootDialog = null },
@@ -838,10 +794,6 @@ fun NextBackupScreen(navigator: DestinationsNavigator) {
     }
 }
 
-// ============================================================================
-// UI COMPONENTS (MATCHING NEXTHOME VISUAL SYSTEM)
-// ============================================================================
-
 @Composable
 private fun NextBackupModeSelector(
     isShowingArchived: Boolean,
@@ -856,7 +808,6 @@ private fun NextBackupModeSelector(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Tab 1: Installed Apps
         NextCard(
             cornerRadius = 20.dp,
             border = if (!isShowingArchived) {
@@ -923,7 +874,6 @@ private fun NextBackupModeSelector(
             }
         }
 
-        // Tab 2: Backup Archives
         NextCard(
             cornerRadius = 20.dp,
             border = if (isShowingArchived) {
@@ -1025,7 +975,6 @@ private fun NextBackupAppItemCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // App Icon
             if (appIconBitmap != null) {
                 Image(
                     bitmap = appIconBitmap,
@@ -1053,7 +1002,6 @@ private fun NextBackupAppItemCard(
 
             Spacer(Modifier.width(14.dp))
 
-            // App Details
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -1103,7 +1051,6 @@ private fun NextBackupAppItemCard(
 
             Spacer(Modifier.width(6.dp))
 
-            // Overflow Action Menu
             Box {
                 IconButton(
                     onClick = { menuExpanded = true },
@@ -1204,10 +1151,6 @@ private fun BackupCheckRow(
         )
     }
 }
-
-// ============================================================================
-// BACKEND LOGIC & HELPERS
-// ============================================================================
 
 private fun loadAppIconImageBitmap(context: Context, packageName: String): ImageBitmap? {
     return try {
@@ -1432,11 +1375,11 @@ private fun spoofPlayStoreInstaller(pkgName: String): Boolean {
                     chown 1000:1000 "${'$'}SRC"
                     chmod 640 "${'$'}SRC"
                     chcon u:object_r:system_data_file:s0 "${'$'}SRC" 2>/dev/null
-                    rm -f "${'$'}TMP_XML" "${'$'}TMP_XML}.new" "${'$'}TMP_ABX"
+                    rm -f "${'$'}TMP_XML" "${'$'}{TMP_XML}.new" "${'$'}TMP_ABX"
                     exit 0
                 else
                     cp -f "${'$'}{SRC}.bak" "${'$'}SRC"
-                    rm -f "${'$'}TMP_XML" "${'$'}TMP_XML}.new" "${'$'}TMP_ABX"
+                    rm -f "${'$'}TMP_XML" "${'$'}{TMP_XML}.new" "${'$'}TMP_ABX"
                     exit 1
                 fi
             else
