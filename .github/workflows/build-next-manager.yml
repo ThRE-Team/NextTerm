@@ -1,0 +1,247 @@
+name: Build Next Manager
+
+on:
+  workflow_dispatch:
+    inputs:
+      ksu_repo:
+        description: 'KernelSU Next Repo'
+        required: true
+        type: choice
+        default: 'KernelSU-Next/KernelSU-Next'
+        options:
+          - 'KernelSU-Next/KernelSU-Next'
+          - 'ThRE-Team/KernelSU-Next'
+      ksu_branch:
+        description: 'Branch / Tag KernelSU-Next (dev, v3.4.0, next)'
+        required: true
+        default: 'dev'
+      include_lkm:
+        description: 'Add Driver LKM'
+        required: false
+        type: boolean
+        default: false
+      build_spoof:
+        description: 'Build Spoof Package (id.i.bi)'
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  generate-matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - id: set-matrix
+        run: |
+          if [ "${{ github.event.inputs.build_spoof }}" == "true" ]; then
+            echo 'matrix={"include":[{"word1":"id","word2":"next","word3":"manager","label":"Next_Manager"},{"word1":"id","word2":"i","word3":"bi","label":"Next_Spoof"}]}' >> $GITHUB_OUTPUT
+          else
+            echo 'matrix={"include":[{"word1":"id","word2":"next","word3":"manager","label":"Next_Manager"}]}' >> $GITHUB_OUTPUT
+          fi
+
+  build-all:
+    needs: generate-matrix
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: ${{ fromJson(needs.generate-matrix.outputs.matrix) }}
+      fail-fast: false
+
+    steps:
+      - name: Checkout NextTerm Repo
+        uses: actions/checkout@v4
+        with:
+          path: term-repo
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Setup Android NDK r29
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r29
+
+      - name: Clone KernelSU Next
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.inputs.ksu_repo || 'KernelSU-Next/KernelSU-Next' }}
+          ref: ${{ github.event.inputs.ksu_branch || 'dev' }}
+          path: ksu-src
+          fetch-depth: 0
+
+      - name: Apply Enjoy Config & Package Rename
+        env:
+          WORD1: ${{ matrix.word1 }}
+          WORD2: ${{ matrix.word2 }}
+          WORD3: ${{ matrix.word3 }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          echo "Applying Enjoy core config for $LABEL ($WORD1.$WORD2.$WORD3)..."
+
+          # 1. Jalankan enjoy.sh jika sudah ada di repo, jika belum jalankan core sed enjoy langsung
+          if [ -f "term-repo/scripts/enjoy.sh" ]; then
+            chmod +x term-repo/scripts/*.sh 2>/dev/null || true
+            term-repo/scripts/enjoy.sh
+          else
+            # ksud signature: Enjoy:KernelSU
+            if [ -f "ksu-src/userspace/ksud/src/su.rs" ]; then
+              sed -i 's/println!("{}:KernelSU", defs::VERSION_NAME);/println!("Enjoy:KernelSU");/g' ksu-src/userspace/ksud/src/su.rs
+            fi
+
+            # Target SDK 34 & Kotlin 2.0 compilerOptions
+            if [ -f "ksu-src/manager/build.gradle.kts" ]; then
+              sed -i 's/val androidTargetSdkVersion = 36/val androidTargetSdkVersion = 34/g' ksu-src/manager/build.gradle.kts
+            fi
+
+            if [ -f "ksu-src/manager/app/build.gradle.kts" ]; then
+              sed -i '/@file:Suppress("UnstableApiUsage")/a import org.jetbrains.kotlin.gradle.dsl.JvmTarget' ksu-src/manager/app/build.gradle.kts
+              sed -i '/kotlinOptions {/,/}/c\    kotlin {\n        compilerOptions {\n            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)\n            javaParameters.set(true)\n        }\n    }' ksu-src/manager/app/build.gradle.kts
+              sed -i 's/output.outputFileName = "KernelSU_Next_${managerVersionName}_${managerVersionCode}-$name.apk"/output.outputFileName = "Next_Manager_${managerVersionName}_${managerVersionCode}-$name.apk"/g' ksu-src/manager/app/build.gradle.kts
+            fi
+
+            # Bugreport filename
+            if [ -f "ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/Settings.kt" ]; then
+              sed -i 's/KernelSU_Next_bugreport_${current}.tar.gz/Next_Manager_bugreport_${current}.tar.gz/g' ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/Settings.kt
+            fi
+
+            # ThRE-Team Updater & Module Repo
+            if [ -f "ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/util/Downloader.kt" ]; then
+              sed -i 's|https://api.github.com/repos/KernelSU-Next/KernelSU-Next/releases/latest|https://api.github.com/repos/ThRE-Team/KernelSU-Next/releases/latest|g' ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/util/Downloader.kt
+            fi
+
+            if [ -f "ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/ModuleRepo.kt" ]; then
+              sed -i 's|private const val DEFAULT_JSON_URL = ".*"|private val DEFAULT_JSON_URL = listOf("https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next-Modules-Repo/refs/heads/main/modules.json", "https://raw.githubusercontent.com/ThRE-Team/Next-Manager-Modules-Repo/refs/heads/main/modules.json")|' ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/ModuleRepo.kt
+              sed -i 's|listOf(DEFAULT_JSON_URL)|DEFAULT_JSON_URL|g' ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/ModuleRepo.kt
+            fi
+
+            # Support R2F (MINIMAL_SUPPORTED_KERNEL = 12345)
+            if [ -f "ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/Natives.kt" ]; then
+              sed -i "s/const val MINIMAL_SUPPORTED_KERNEL = [0-9]*/const val MINIMAL_SUPPORTED_KERNEL = 12345/g" ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/Natives.kt
+            fi
+          fi
+
+          # Timpa nama output Gradle sesuai matrix.label (Next_Manager / Next_Spoof)
+          if [ -f "ksu-src/manager/app/build.gradle.kts" ]; then
+            sed -i "s/Next_Manager_/${LABEL}_/g" ksu-src/manager/app/build.gradle.kts
+          fi
+
+          cd ksu-src/manager
+
+          # Pindah direktori fisik com/rifsxd/ksunext -> id/next/manager (atau id/i/bi)
+          find . -depth -type d -name 'com' -execdir mv {} "$WORD1" \;
+          find . -depth -type d -name 'rifsxd' -execdir mv {} "$WORD2" \;
+          find . -depth -type d -name 'ksunext' -execdir mv {} "$WORD3" \;
+
+          # Global replace package name, path, dan JNI signature
+          find . -type f -exec sed -i \
+            -e "s/com\.rifsxd\.ksunext/$WORD1.$WORD2.$WORD3/g" \
+            -e "s/com\/rifsxd\/ksunext/$WORD1\/$WORD2\/$WORD3/g" \
+            -e "s/com_rifsxd_ksunext/${WORD1}_${WORD2}_${WORD3}/g" {} +
+
+          # Tambahkan suffix -enjoy pada versionName
+          if [ -f "./build.gradle.kts" ]; then
+            sed -i 's/\(val managerVersionName by extra(getVersionName())\)/\1\nval managerVersionNameSpoofed = "${managerVersionName}-enjoy"/' ./build.gradle.kts
+            sed -i 's/\(versionName = managerVersionName\)/versionName = managerVersionNameSpoofed/' ./build.gradle.kts
+          fi
+
+          if [ -f "./app/build.gradle.kts" ]; then
+            sed -i '/val managerVersionName:/a val managerVersionNameSpoofed = "${managerVersionName}-enjoy"' ./app/build.gradle.kts
+            sed -i 's/outputFileName = "KernelSU_Next_${managerVersionName}_${managerVersionCode}-\$name.apk"/outputFileName = "KernelSU_Next_${managerVersionNameSpoofed}_${managerVersionCode}-\$name.apk"/' ./app/build.gradle.kts
+          fi
+
+          echo "Enjoy & Package Rename Done!"
+
+      - name: Setup Rust Toolchain & Target
+        run: |
+          rustup update stable
+          rustup target add aarch64-linux-android aarch64-unknown-linux-musl
+
+      - name: Install Cross
+        run: |
+          RUSTFLAGS="" cargo install cross --git https://github.com/cross-rs/cross --rev 66845c1
+
+      - name: Build ksuinit
+        working-directory: ksu-src/userspace
+        run: |
+          NDK_PATH="${{ steps.setup-ndk.outputs.ndk-path }}"
+          LLVM_BIN="$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="$LLVM_BIN/aarch64-linux-android26-clang"
+
+          cd ksuinit
+          cargo build --target=aarch64-unknown-linux-musl --release
+          cd ..
+
+          mkdir -p ksud/bin/aarch64/
+          cp ksuinit/target/aarch64-unknown-linux-musl/release/ksuinit ksud/bin/aarch64/
+
+      - name: Inject LKM
+        working-directory: ksu-src/userspace
+        run: |
+          if [ "${{ github.event.inputs.include_lkm }}" == "true" ]; then
+            echo "LKM enabled: Downloading driver from latest release..."
+            TAG=$(curl -s https://api.github.com/repos/KernelSU-Next/KernelSU-Next/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+            echo "LKM Version: $TAG"
+            for kmi in "android12-5.10" "android14-5.15" "android14-6.1" "android15-6.6"; do
+              curl -L -o "ksud/bin/aarch64/${kmi}_kernelsu.ko" "https://github.com/KernelSU-Next/KernelSU-Next/releases/download/${TAG}/kernelsu-next-${kmi}.ko"
+            done
+          else
+            echo "LKM disabled: Building ksud without internal driver (LKM)."
+          fi
+
+      - name: Assemble LKM Bootstrap & Build ksud
+        working-directory: ksu-src/userspace
+        env:
+          BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android: >
+            -I../../kernel/include
+            -I../kernel/include
+            --sysroot=${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot
+            -I${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/aarch64-linux-android
+            -I${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include
+        run: |
+          clang --target=aarch64-linux-gnu -c -nostdlib \
+            -o ksud/.lkm_image_bootstrap.o \
+            ksud/src/lkm_image_bootstrap.S
+
+          NDK_PATH="${{ steps.setup-ndk.outputs.ndk-path }}"
+          LLVM_BIN="$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin"
+
+          export CC_aarch64_linux_android="$LLVM_BIN/aarch64-linux-android26-clang"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$LLVM_BIN/aarch64-linux-android26-clang"
+          export AR_aarch64_linux_android="$LLVM_BIN/llvm-ar"
+
+          cargo build --release --target aarch64-linux-android --manifest-path ./ksud/Cargo.toml
+
+          mkdir -p ../manager/app/src/main/jniLibs/arm64-v8a
+          cp ksud/target/aarch64-linux-android/release/ksud ../manager/app/src/main/jniLibs/arm64-v8a/libksud.so
+
+      - name: Build Manager with Gradle
+        working-directory: ksu-src/manager
+        run: |
+          chmod +x gradlew
+          ./gradlew clean assembleRelease -Pnext=true
+
+      - name: Prepare APK File Name
+        run: |
+          ORIG_APK_PATH=$(ls ksu-src/manager/app/build/outputs/apk/release/*.apk | head -n 1)
+          ORIG_APK_NAME=$(basename "$ORIG_APK_PATH")
+
+          NEW_APK_NAME=$(echo "$ORIG_APK_NAME" | sed "s/KernelSU_Next/${{ matrix.label }}/")
+
+          mkdir -p final-output
+          cp "$ORIG_APK_PATH" "final-output/$NEW_APK_NAME"
+          echo "FINAL_APK_PATH=final-output/$NEW_APK_NAME" >> $GITHUB_ENV
+          echo "FINAL_APK_NAME=$NEW_APK_NAME" >> $GITHUB_ENV
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.label }}_APK
+          path: ${{ env.FINAL_APK_PATH }}
+          if-no-files-found: error
