@@ -4,28 +4,17 @@
  */
 package id.thre.apps.term
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.OutputStreamWriter
 
@@ -61,9 +50,9 @@ internal const val MAX_BUFFER_CHARS = 32000
 internal const val TRIM_BUFFER_CHARS = 8000
 internal const val MAX_TABS = 3
 internal const val NEXTTERM_DIR = "/sdcard/NextTerm"
-internal const val NEXTTERM_PREFS_NAME = "nextterm_prefs"
+internal const val NEXTTERM_PREFS_NAME = "term3_prefs"
 internal const val KEY_AUTO_SU = "auto_su"
-internal const val PWD_MARKER = "__NEXTTERM_PWD__:"
+internal const val PWD_MARKER = "__TERM3_PWD__:"
 
 internal val TerminalMonoMetricsStyle = TextStyle(
     color = TermTextLight,
@@ -247,110 +236,4 @@ internal class TerminalSessionState(
     var shellWriter: OutputStreamWriter? = null
     var sessionGeneration: Int = 0
     var isDisposed: Boolean = false
-}
-
-// --- Standalone Theme & UI Helpers for id.thre.apps ---
-
-@Composable
-internal fun rememberNextBorder(): BorderStroke {
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val brush = remember(primaryColor) {
-        Brush.linearGradient(
-            colors = listOf(
-                primaryColor.copy(alpha = 0.75f),
-                Color(0xFF9B72CB).copy(alpha = 0.75f),
-                Color(0xFFD96570).copy(alpha = 0.65f)
-            )
-        )
-    }
-    return remember(brush) { BorderStroke(1.dp, brush) }
-}
-
-@Composable
-internal fun NextCard(
-    modifier: Modifier = Modifier,
-    cornerRadius: Dp = 20.dp,
-    border: BorderStroke? = rememberNextBorder(),
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    contentColor: Color = contentColorFor(containerColor),
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(cornerRadius),
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor,
-            contentColor = contentColor
-        ),
-        border = border,
-        modifier = modifier,
-        content = content
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun NextSimpleTopBar(
-    title: String,
-    pillBorder: BorderStroke? = rememberNextBorder(),
-    onBack: (() -> Unit)? = null,
-    actions: (@Composable RowScope.() -> Unit)? = null
-) {
-    val pillColor = MaterialTheme.colorScheme.surfaceContainer
-    val pillContentColor = contentColorFor(pillColor)
-
-    TopAppBar(
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        navigationIcon = {
-            if (onBack != null) {
-                Surface(
-                    shape = CircleShape,
-                    color = pillColor,
-                    contentColor = pillContentColor,
-                    border = pillBorder,
-                    modifier = Modifier.padding(start = 8.dp, end = 4.dp)
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-        },
-        actions = {
-            if (actions != null) {
-                Surface(
-                    shape = CircleShape,
-                    color = pillColor,
-                    contentColor = pillContentColor,
-                    border = pillBorder,
-                    modifier = Modifier.padding(end = 8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                        content = actions
-                    )
-                }
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = Color.Transparent
-        ),
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-    )
 }

@@ -1,235 +1,303 @@
+/*
+ * NextTerm - Main Activity
+ * Copyright (C) 2026 ThRE Team
+ */
 package id.thre.apps
 
+import android.content.Context
+import android.content.SharedPreferences
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.thre.apps.backup.NextBackupScreenStandalone
-import id.thre.apps.term.NextTermScreenStandalone
-import id.thre.apps.ui.*
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import id.thre.apps.backup.NextBackupScreen
+import id.thre.apps.manager.EnjoyCustomizationSection
+import id.thre.apps.term.NextTermScreen
+import id.thre.apps.ui.NextBackgroundBox
+import id.thre.apps.ui.NextCard
+import id.thre.apps.ui.rememberNextBorder
+import id.thre.apps.ui.rememberNextVisualConfig
 
-private enum class ActiveScreen {
-    HOME,
-    NEXT_TERM,
-    NEXT_BACKUP
-}
-
-private data class ThreAppItem(
-    val id: ActiveScreen,
-    val title: String,
-    val subtitle: String,
-    val tag: String,
-    val accentColor: Color,
-    val icon: ImageVector,
-    val isReady: Boolean = true
-)
+private const val ROUTE_HOME = "home"
+private const val ROUTE_TERMINAL = "terminal"
+private const val ROUTE_BACKUP = "backup"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        super.onCreate(savedInstanceState)
+
         setContent {
-            ThreAppsTheme {
-                ThreRootRouter()
+            val prefs = remember(this) {
+                getSharedPreferences("settings", Context.MODE_PRIVATE)
+            }
+            var darkTheme by remember {
+                mutableStateOf(prefs.getBoolean("dark_theme", true))
+            }
+
+            DisposableEffect(prefs) {
+                val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+                    if (key == "dark_theme") {
+                        darkTheme = sp.getBoolean("dark_theme", true)
+                    }
+                }
+                prefs.registerOnSharedPreferenceChangeListener(listener)
+                onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+            }
+
+            val colorScheme = if (darkTheme) {
+                darkColorScheme(
+                    primary = Color(0xFF6EA8FF),
+                    onPrimary = Color(0xFF0A192F),
+                    primaryContainer = Color(0xFF1A2D4A),
+                    onPrimaryContainer = Color(0xFFD6E6FF),
+                    secondary = Color(0xFF4CE0B3),
+                    surfaceContainer = Color(0xFF171C24),
+                    surfaceContainerHigh = Color(0xFF1F2631)
+                )
+            } else {
+                lightColorScheme(
+                    primary = Color(0xFF2563EB),
+                    onPrimary = Color.White,
+                    primaryContainer = Color(0xFFDBEAFE),
+                    onPrimaryContainer = Color(0xFF1E3A8A),
+                    secondary = Color(0xFF059669),
+                    surfaceContainer = Color(0xFFF1F5F9),
+                    surfaceContainerHigh = Color(0xFFE2E8F0)
+                )
+            }
+
+            MaterialTheme(colorScheme = colorScheme) {
+                val navController = rememberNavController()
+
+                NavHost(
+                    navController = navController,
+                    startDestination = ROUTE_HOME
+                ) {
+                    composable(ROUTE_HOME) {
+                        MainThemeHomeScreen(
+                            darkTheme = darkTheme,
+                            onToggleDarkTheme = { enabled ->
+                                prefs.edit().putBoolean("dark_theme", enabled).apply()
+                                darkTheme = enabled
+                            },
+                            onOpenTerminal = {
+                                navController.navigate(ROUTE_TERMINAL) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenBackup = {
+                                navController.navigate(ROUTE_BACKUP) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+
+                    composable(ROUTE_TERMINAL) {
+                        NextTermScreen()
+                    }
+
+                    composable(ROUTE_BACKUP) {
+                        NextBackupScreen(onBack = { navController.popBackStack() })
+                    }
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ThreRootRouter() {
-    val initialScreen = when (BuildConfig.APP_MODE) {
-        "TERM_ONLY" -> ActiveScreen.NEXT_TERM
-        "BACKUP_ONLY" -> ActiveScreen.NEXT_BACKUP
-        else -> ActiveScreen.HOME
+private fun MainThemeHomeScreen(
+    darkTheme: Boolean,
+    onToggleDarkTheme: (Boolean) -> Unit,
+    onOpenTerminal: () -> Unit,
+    onOpenBackup: () -> Unit
+) {
+    val cardBorder = rememberNextBorder()
+    val visualConfig = rememberNextVisualConfig()
+    val contentTint = if (visualConfig.hasCustomBg) {
+        Color.White
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val subTint = if (visualConfig.hasCustomBg) {
+        Color.White.copy(alpha = 0.78f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    var currentScreen by remember { mutableStateOf(initialScreen) }
-    val isSingleAppMode = BuildConfig.APP_MODE != "ALL"
-
-    BackHandler(enabled = !isSingleAppMode && currentScreen != ActiveScreen.HOME) {
-        currentScreen = ActiveScreen.HOME
-    }
-
-    when (currentScreen) {
-        ActiveScreen.NEXT_TERM -> NextTermScreenStandalone(
-            onBack = if (isSingleAppMode) null else {
-                { currentScreen = ActiveScreen.HOME }
-            }
-        )
-        ActiveScreen.NEXT_BACKUP -> NextBackupScreenStandalone(
-            onBack = if (isSingleAppMode) null else {
-                { currentScreen = ActiveScreen.HOME }
-            }
-        )
-        ActiveScreen.HOME -> ThreLauncherHome(
-            onOpenApp = { target -> currentScreen = target }
-        )
-    }
-}
-
-@Composable
-private fun ThreLauncherHome(onOpenApp: (ActiveScreen) -> Unit) {
-    val appModules = remember {
-        listOf(
-            ThreAppItem(
-                id = ActiveScreen.NEXT_TERM,
-                title = "NextTerm",
-                subtitle = "Root Terminal, Split File Manager, Partition Flasher & Universal APK Installer",
-                tag = "ACTIVE MODULE",
-                accentColor = ThreAccentMint,
-                icon = Icons.Filled.Terminal,
-                isReady = true
-            ),
-            ThreAppItem(
-                id = ActiveScreen.NEXT_BACKUP,
-                title = "NextBackup",
-                subtitle = "App APK, Split, OBB & Root Data Backup / Restore Engine",
-                tag = "ACTIVE MODULE",
-                accentColor = ThreAccentBlue,
-                icon = Icons.Filled.Backup,
-                isReady = true
-            ),
-            ThreAppItem(
-                id = ActiveScreen.HOME,
-                title = "Next Module (Upcoming)",
-                subtitle = "Slot ekspansi untuk aplikasi / utilitas root berikutnya",
-                tag = "COMING SOON",
-                accentColor = ThreAccentOrange,
-                icon = Icons.Filled.AddCircleOutline,
-                isReady = false
-            )
-        )
-    }
-
-    NextBackgroundBox {
+    NextBackgroundBox { bgConfig ->
         Scaffold(
-            containerColor = Color.Transparent,
+            containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
-                NextSimpleTopBar(title = "ThRE Apps")
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "NextTerm",
+                            fontWeight = FontWeight.Bold,
+                            color = contentTint
+                        )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (bgConfig.hasCustomBg) {
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = bgConfig.topBarOpacity)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        }
+                    )
+                )
             }
         ) { innerPadding ->
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                item {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                // Quick Launch Cards
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    NextCard(
+                        cornerRadius = 20.dp,
+                        border = cardBorder,
+                        onClick = onOpenTerminal,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Text(
-                            text = "Workspace Suite",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = ThreTextPrimary
-                        )
-                        Text(
-                            text = "Pilih modul aplikasi yang ingin dijalankan atau dikembangkan.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ThreTextSecondary
-                        )
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Terminal,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Text(
+                                text = "NextTerm",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = contentTint
+                            )
+                            Text(
+                                text = "Root shell & split FM",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = subTint
+                            )
+                        }
+                    }
+
+                    NextCard(
+                        cornerRadius = 20.dp,
+                        border = cardBorder,
+                        onClick = onOpenBackup,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Archive,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Text(
+                                text = "NextBackup",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = contentTint
+                            )
+                            Text(
+                                text = "App backup & spoof",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = subTint
+                            )
+                        }
                     }
                 }
 
-                items(appModules) { item ->
-                    NextCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = if (item.isReady) {
-                            { onOpenApp(item.id) }
-                        } else null
+                // Theme & Appearance Card (Includes EnjoyCustomizationSection)
+                NextCard(
+                    cornerRadius = 20.dp,
+                    border = cardBorder,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(item.accentColor.copy(alpha = 0.14f))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = item.title,
-                                    tint = item.accentColor,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = item.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ThreTextPrimary
-                                    )
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = item.accentColor.copy(alpha = 0.15f)
-                                    ) {
-                                        Text(
-                                            text = item.tag,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = item.accentColor,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-
-                                Text(
-                                    text = item.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ThreTextSecondary
-                                )
-                            }
-
-                            if (item.isReady) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                                    imageVector = Icons.Filled.Palette,
                                     contentDescription = null,
-                                    tint = ThreTextSecondary,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "Theme & Appearance",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = contentTint
                                 )
                             }
+
+                            FilterChip(
+                                selected = darkTheme,
+                                onClick = { onToggleDarkTheme(!darkTheme) },
+                                shape = RoundedCornerShape(12.dp),
+                                label = {
+                                    Text(
+                                        text = if (darkTheme) "Dark" else "Light",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            )
                         }
+
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        )
+
+                        EnjoyCustomizationSection()
                     }
                 }
             }
