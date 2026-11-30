@@ -9,8 +9,8 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@drawable/ic_thre_nod"
-        android:roundIcon="@drawable/ic_thre_nod"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="NextTerm"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
