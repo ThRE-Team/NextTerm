@@ -1147,7 +1147,7 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
             containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
                 NextSimpleTopBar(
-                    title = "NextTerm",
+                    title = "N-Term",
                     onBack = onBack,
                     actions = {
                         if (sessions.size < MAX_TABS) {

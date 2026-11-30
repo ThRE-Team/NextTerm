@@ -165,7 +165,7 @@ fun NextBackupScreen(
             containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
                 NextSearchTopBar(
-                    title = "Next Backup",
+                    title = "BackUP",
                     searchText = searchQuery,
                     onSearchTextChange = { searchQuery = it },
                     onClearClick = { searchQuery = "" },

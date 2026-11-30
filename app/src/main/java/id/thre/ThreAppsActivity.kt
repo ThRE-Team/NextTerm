@@ -61,7 +61,7 @@ private enum class ScreenRoute {
     BACKUP
 }
 
-class ThreAppsActivity : ComponentActivity() {
+class Activity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -195,7 +195,7 @@ private fun MainHomeTopBar(
                     }
                 ) {
                     Text(
-                        text = "NextTerm",
+                        text = "N-Term",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
@@ -405,13 +405,13 @@ private fun MainThemeHomeScreen(
                                 modifier = Modifier.size(26.dp)
                             )
                             Text(
-                                text = "NextTerm",
+                                text = "N-Term",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = contentTint
                             )
                             Text(
-                                text = "Root shell & split FM",
+                                text = "Root shell with split FM",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = subTint
                             )
@@ -437,13 +437,13 @@ private fun MainThemeHomeScreen(
                                 modifier = Modifier.size(26.dp)
                             )
                             Text(
-                                text = "NextBackup",
+                                text = "BackUP",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = contentTint
                             )
                             Text(
-                                text = "App backup & spoof",
+                                text = "App backup tool",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = subTint
                             )

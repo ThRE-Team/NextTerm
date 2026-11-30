@@ -11,11 +11,11 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="NTerm3"
+        android:label="N-Term"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity
-            android:name=".ThreAppsActivity"
+            android:name=".Activity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

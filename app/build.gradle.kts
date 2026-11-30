@@ -1,17 +1,40 @@
+import org.gradle.api.provider.ValueSource
+import org.gradle.api.provider.ValueSourceParameters
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-fun getGitTagCommit(): String {
-    return runCatching {
-        val process = ProcessBuilder("git", "describe", "--tags", "--always", "--dirty")
-            .redirectErrorStream(true)
-            .start()
-        process.inputStream.bufferedReader().readText().trim().ifBlank { "1.0.0" }
-    }.getOrDefault("1.0.0")
+abstract class GitCommitCountValueSource : ValueSource<Int, ValueSourceParameters.None> {
+    override fun obtain(): Int {
+        return runCatching {
+            val process = ProcessBuilder("git", "rev-list", "--count", "HEAD")
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().readText().trim()
+            val exitCode = process.waitFor()
+            if (exitCode == 0) output.toIntOrNull()?.coerceAtLeast(1) ?: 1 else 1
+        }.getOrDefault(1)
+    }
 }
+
+abstract class GitTagCommitValueSource : ValueSource<String, ValueSourceParameters.None> {
+    override fun obtain(): String {
+        return runCatching {
+            val process = ProcessBuilder("git", "describe", "--tags", "--long", "--always")
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().readText().trim()
+            val exitCode = process.waitFor()
+            if (exitCode == 0 && output.isNotBlank()) output else "v1.0.0-0-g0000000"
+        }.getOrDefault("v1.0.0-0-g0000000")
+    }
+}
+
+val gitCommitCountProvider: Provider<Int> = providers.of(GitCommitCountValueSource::class) {}
+val gitTagCommitProvider: Provider<String> = providers.of(GitTagCommitValueSource::class) {}
 
 android {
     namespace = "id.thre"
@@ -21,10 +44,12 @@ android {
         applicationId = "id.thre"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
 
-        buildConfigField("String", "GIT_TAG_COMMIT", "\"${getGitTagCommit()}\"")
+        val tagCommit = gitTagCommitProvider.get()
+        versionCode = gitCommitCountProvider.get()
+        versionName = tagCommit
+
+        buildConfigField("String", "GIT_TAG_COMMIT", "\"$tagCommit\"")
     }
 
     buildTypes {
