@@ -165,7 +165,14 @@ private fun MainHomeTopBar(
     TopAppBar(
         title = {
             val density = LocalDensity.current
-            var textBlockHeightDp by remember { mutableStateOf(36.dp) }
+            var textBlockHeightPx by remember { mutableIntStateOf(0) }
+            val logoSizeDp = remember(textBlockHeightPx, density) {
+                if (textBlockHeightPx > 0) {
+                    with(density) { textBlockHeightPx.toDp() }
+                } else {
+                    36.dp
+                }
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically
@@ -175,12 +182,12 @@ private fun MainHomeTopBar(
                     contentDescription = "NextTerm Logo",
                     modifier = Modifier
                         .padding(end = 10.dp)
-                        .size(textBlockHeightDp)
+                        .size(logoSizeDp)
                 )
                 Column(
                     modifier = Modifier.onSizeChanged { size ->
                         if (size.height > 0) {
-                            textBlockHeightDp = with(density) { size.height.toDp() }
+                            textBlockHeightPx = size.height
                         }
                     }
                 ) {
