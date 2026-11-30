@@ -16,6 +16,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -160,26 +164,46 @@ private fun MainHomeTopBar(
 
     TopAppBar(
         title = {
-            Column {
-                Text(
-                    text = "NextTerm",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            val density = LocalDensity.current
+            var textBlockHeightDp by remember { mutableStateOf(36.dp) }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_thre_nod),
+                    contentDescription = "NextTerm Logo",
+                    modifier = Modifier
+                        .padding(end = 10.dp)
+                        .size(textBlockHeightDp)
                 )
-                if (versionSubtitle.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.onSizeChanged { size ->
+                        if (size.height > 0) {
+                            textBlockHeightDp = with(density) { size.height.toDp() }
+                        }
+                    }
+                ) {
                     Text(
-                        text = versionSubtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (config.hasCustomBg) {
-                            Color.White.copy(alpha = 0.75f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        text = "NextTerm",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (versionSubtitle.isNotEmpty()) {
+                        Text(
+                            text = versionSubtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (config.hasCustomBg) {
+                                Color.White.copy(alpha = 0.75f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         },
@@ -305,8 +329,8 @@ private fun MainThemeHomeScreen(
     onOpenTerminal: () -> Unit,
     onOpenBackup: () -> Unit
 ) {
-    val activity = remember(LocalContext.current) { LocalContext.current.findActivity() }
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     val versionTag = remember(context) { resolveTagCommitVersion(context) }
 
     val cardBorder = rememberNextBorder()
