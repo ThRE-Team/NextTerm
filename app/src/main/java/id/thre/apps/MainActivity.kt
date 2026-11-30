@@ -13,13 +13,16 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.*
@@ -30,13 +33,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import id.thre.apps.backup.NextBackupScreen
 import id.thre.apps.manager.EnjoyCustomizationSection
+import id.thre.apps.term.NextTermScreenStandalone
 import id.thre.apps.ui.NextBackgroundBox
 import id.thre.apps.ui.NextCard
+import id.thre.apps.ui.NextVisualConfig
+import id.thre.apps.ui.ThreAppsTheme
 import id.thre.apps.ui.rememberNextBorder
 import id.thre.apps.ui.rememberNextVisualConfig
-import id.thre.apps.term.NextTermScreenStandalone
 
 private enum class ScreenRoute {
     HOME,
@@ -56,43 +62,21 @@ class MainActivity : ComponentActivity() {
             val prefs = remember(this) {
                 getSharedPreferences("settings", Context.MODE_PRIVATE)
             }
-            var darkTheme by remember {
-                mutableStateOf(prefs.getBoolean("dark_theme", true))
+            var amoledEnabled by remember {
+                mutableStateOf(prefs.getBoolean("enable_amoled", false))
             }
 
             DisposableEffect(prefs) {
                 val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-                    if (key == "dark_theme") {
-                        darkTheme = sp.getBoolean("dark_theme", true)
+                    if (key == "enable_amoled") {
+                        amoledEnabled = sp.getBoolean("enable_amoled", false)
                     }
                 }
                 prefs.registerOnSharedPreferenceChangeListener(listener)
                 onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
             }
 
-            val colorScheme = if (darkTheme) {
-                darkColorScheme(
-                    primary = Color(0xFF6EA8FF),
-                    onPrimary = Color(0xFF0A192F),
-                    primaryContainer = Color(0xFF1A2D4A),
-                    onPrimaryContainer = Color(0xFFD6E6FF),
-                    secondary = Color(0xFF4CE0B3),
-                    surfaceContainer = Color(0xFF171C24),
-                    surfaceContainerHigh = Color(0xFF1F2631)
-                )
-            } else {
-                lightColorScheme(
-                    primary = Color(0xFF2563EB),
-                    onPrimary = Color.White,
-                    primaryContainer = Color(0xFFDBEAFE),
-                    onPrimaryContainer = Color(0xFF1E3A8A),
-                    secondary = Color(0xFF059669),
-                    surfaceContainer = Color(0xFFF1F5F9),
-                    surfaceContainerHigh = Color(0xFFE2E8F0)
-                )
-            }
-
-            MaterialTheme(colorScheme = colorScheme) {
+            ThreAppsTheme {
                 var currentRoute by remember { mutableStateOf(ScreenRoute.HOME) }
 
                 BackHandler(enabled = currentRoute != ScreenRoute.HOME) {
@@ -102,10 +86,10 @@ class MainActivity : ComponentActivity() {
                 when (currentRoute) {
                     ScreenRoute.HOME -> {
                         MainThemeHomeScreen(
-                            darkTheme = darkTheme,
-                            onToggleDarkTheme = { enabled ->
-                                prefs.edit().putBoolean("dark_theme", enabled).apply()
-                                darkTheme = enabled
+                            amoledEnabled = amoledEnabled,
+                            onToggleAmoled = { enabled ->
+                                prefs.edit { putBoolean("enable_amoled", enabled) }
+                                amoledEnabled = enabled
                             },
                             onOpenTerminal = { currentRoute = ScreenRoute.TERMINAL },
                             onOpenBackup = { currentRoute = ScreenRoute.BACKUP }
@@ -131,6 +115,58 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun MainTitleBar(
+    title: String,
+    bgConfig: NextVisualConfig,
+    cardBorder: androidx.compose.foundation.BorderStroke?,
+    contentTint: Color,
+    onBack: (() -> Unit)? = null
+) {
+    val barBgColor = if (bgConfig.hasCustomBg) {
+        Color.Transparent
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = barBgColor,
+        contentColor = contentTint,
+        border = cardBorder,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        TopAppBar(
+            title = {
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.Bold,
+                    color = contentTint
+                )
+            },
+            navigationIcon = {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = contentTint
+                        )
+                    }
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent
+            ),
+            windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun NextTermPlaceholderScreen(
     onBack: () -> Unit
 ) {
@@ -146,30 +182,12 @@ private fun NextTermPlaceholderScreen(
         Scaffold(
             containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = "NextTerm",
-                            fontWeight = FontWeight.Bold,
-                            color = contentTint
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = contentTint
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (bgConfig.hasCustomBg) {
-                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = bgConfig.surfaceOpacity)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainer
-                        }
-                    )
+                MainTitleBar(
+                    title = "NextTerm",
+                    bgConfig = bgConfig,
+                    cardBorder = cardBorder,
+                    contentTint = contentTint,
+                    onBack = onBack
                 )
             }
         ) { innerPadding ->
@@ -214,13 +232,14 @@ private fun NextTermPlaceholderScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainThemeHomeScreen(
-    darkTheme: Boolean,
-    onToggleDarkTheme: (Boolean) -> Unit,
+    amoledEnabled: Boolean,
+    onToggleAmoled: (Boolean) -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBackup: () -> Unit
 ) {
     val cardBorder = rememberNextBorder()
     val visualConfig = rememberNextVisualConfig()
+    val isDarkSystem = isSystemInDarkTheme()
     val contentTint = if (visualConfig.hasCustomBg) {
         Color.White
     } else {
@@ -236,21 +255,11 @@ private fun MainThemeHomeScreen(
         Scaffold(
             containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = "NextTerm",
-                            fontWeight = FontWeight.Bold,
-                            color = contentTint
-                        )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (bgConfig.hasCustomBg) {
-                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = bgConfig.surfaceOpacity)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainer
-                        }
-                    )
+                MainTitleBar(
+                    title = "NextTerm",
+                    bgConfig = bgConfig,
+                    cardBorder = cardBorder,
+                    contentTint = contentTint
                 )
             }
         ) { innerPadding ->
@@ -364,17 +373,26 @@ private fun MainThemeHomeScreen(
                                 )
                             }
 
-                            FilterChip(
-                                selected = darkTheme,
-                                onClick = { onToggleDarkTheme(!darkTheme) },
-                                shape = RoundedCornerShape(12.dp),
-                                label = {
-                                    Text(
-                                        text = if (darkTheme) "Dark" else "Light",
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                }
-                            )
+                            if (isDarkSystem) {
+                                FilterChip(
+                                    selected = amoledEnabled,
+                                    onClick = { onToggleAmoled(!amoledEnabled) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Filled.Contrast,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "AMOLED",
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                )
+                            }
                         }
 
                         HorizontalDivider(
@@ -382,6 +400,31 @@ private fun MainThemeHomeScreen(
                         )
 
                         EnjoyCustomizationSection()
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        border = cardBorder,
+                        color = if (bgConfig.hasCustomBg) {
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = bgConfig.surfaceOpacity)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        contentColor = contentTint
+                    ) {
+                        Text(
+                            text = "linex Project",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp)
+                        )
                     }
                 }
             }

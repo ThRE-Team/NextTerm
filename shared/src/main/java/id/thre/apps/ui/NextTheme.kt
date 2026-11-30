@@ -1,5 +1,5 @@
 /*
- * NextTheme - Shared Visual Config, Background, Cards & Top Bars
+ * NextTheme - Shared Visual Config, System/AMOLED Theme, Background, Cards & Top Bars
  * Copyright (C) 2026 ThRE Team
  */
 package id.thre.apps.ui
@@ -47,10 +47,10 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 
 val ThreAccentMint = Color(0xFF4CE0B3)
-val ThreAccentBlue = Color(0xFF6EA8FF)
+val ThreAccentBlue = Color(0xFF8CC5E3)
 val ThreAccentOrange = Color(0xFFFB923C)
 val ThreTextPrimary = Color(0xFFE6EDF7)
-val ThreTextSecondary = Color(0xFFC8CDD5)
+val ThreTextSecondary = Color(0xFFB8C4D0)
 
 private val NextGeminiPurple = Color(0xFF9B72CB)
 private val NextGeminiPink = Color(0xFFD96570)
@@ -62,40 +62,87 @@ data class NextVisualConfig(
     val wallpaperVersion: Long = 0L,
     val wallpaperOpacity: Float = 0.60f,
     val surfaceOpacity: Float = 0.75f,
-    val hasCustomBg: Boolean = false
+    val hasCustomBg: Boolean = false,
+    val isAmoled: Boolean = false
 )
 
 @Composable
 fun ThreAppsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) {
-        darkColorScheme(
-            primary = ThreAccentMint,
-            secondary = ThreAccentBlue,
-            background = Color(0xFF0E1116),
-            surface = Color(0xFF14171C),
-            surfaceContainer = Color(0xFF1A1F28),
-            onBackground = ThreTextPrimary,
-            onSurface = ThreTextPrimary,
-            onSurfaceVariant = ThreTextSecondary
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
+    var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
+
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            if (key == "enable_amoled") {
+                amoledEnabled = sp.getBoolean("enable_amoled", false)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    val useAmoled = darkTheme && amoledEnabled
+    val baseColorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> {
+            darkColorScheme(
+                primary = Color(0xFF8CC5E3),
+                onPrimary = Color(0xFF0A2536),
+                primaryContainer = Color(0xFF1F3A4D),
+                onPrimaryContainer = Color(0xFFD2ECFA),
+                secondary = ThreAccentMint,
+                background = Color(0xFF0B1218),
+                surface = Color(0xFF0B1218),
+                surfaceContainer = Color(0xFF131C24),
+                surfaceContainerHigh = Color(0xFF1A2530),
+                outline = Color(0xFF6E7D8C),
+                outlineVariant = Color(0xFF33414F),
+                onBackground = ThreTextPrimary,
+                onSurface = ThreTextPrimary,
+                onSurfaceVariant = ThreTextSecondary
+            )
+        }
+        else -> {
+            lightColorScheme(
+                primary = Color(0xFF1D5E80),
+                onPrimary = Color.White,
+                primaryContainer = Color(0xFFD2ECFA),
+                onPrimaryContainer = Color(0xFF082230),
+                secondary = Color(0xFF0F766E),
+                background = Color(0xFFF5F8FB),
+                surface = Color(0xFFF5F8FB),
+                surfaceContainer = Color(0xFFEAF0F6),
+                surfaceContainerHigh = Color(0xFFDFE8F0),
+                onBackground = Color(0xFF101820),
+                onSurface = Color(0xFF101820),
+                onSurfaceVariant = Color(0xFF475569)
+            )
+        }
+    }
+
+    val finalColorScheme = if (useAmoled) {
+        baseColorScheme.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color(0xFF050709),
+            surfaceContainer = Color(0xFF0A0D10),
+            surfaceContainerHigh = Color(0xFF11161B),
+            surfaceContainerHighest = Color(0xFF171E24)
         )
     } else {
-        lightColorScheme(
-            primary = Color(0xFF0F766E),
-            secondary = Color(0xFF2563EB),
-            background = Color(0xFFF6F8FB),
-            surface = Color(0xFFFFFFFF),
-            surfaceContainer = Color(0xFFEFF3F8),
-            onBackground = Color(0xFF111827),
-            onSurface = Color(0xFF111827),
-            onSurfaceVariant = Color(0xFF4B5563)
-        )
+        baseColorScheme
     }
 
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = finalColorScheme,
         content = content
     )
 }
@@ -111,22 +158,24 @@ fun rememberNextVisualConfig(): NextVisualConfig {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
 
-    var homeStyle by remember { mutableStateOf(prefs.getString("home_style", "default") ?: "default") }
+    var homeStyle by remember { mutableStateOf(prefs.getString("home_style", "next_manager") ?: "next_manager") }
     var bgMode by remember { mutableStateOf(prefs.getString("background_mode", "default") ?: "default") }
     var borderStyle by remember { mutableStateOf(prefs.getString("border_style", "default") ?: "default") }
     var wallpaperVersion by remember { mutableLongStateOf(prefs.getLong("wallpaper_version", 0L)) }
     var wallpaperOpacity by remember { mutableFloatStateOf(prefs.getFloat("wallpaper_opacity", 0.60f)) }
     var surfaceOpacity by remember { mutableFloatStateOf(prefs.getFloat("card_opacity", 0.75f)) }
+    var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
 
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
             when (key) {
-                "home_style" -> homeStyle = sp.getString("home_style", "default") ?: "default"
+                "home_style" -> homeStyle = sp.getString("home_style", "next_manager") ?: "next_manager"
                 "background_mode" -> bgMode = sp.getString("background_mode", "default") ?: "default"
                 "border_style" -> borderStyle = sp.getString("border_style", "default") ?: "default"
                 "wallpaper_version" -> wallpaperVersion = sp.getLong("wallpaper_version", 0L)
                 "wallpaper_opacity" -> wallpaperOpacity = sp.getFloat("wallpaper_opacity", 0.60f)
                 "card_opacity" -> surfaceOpacity = sp.getFloat("card_opacity", 0.75f)
+                "enable_amoled" -> amoledEnabled = sp.getBoolean("enable_amoled", false)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -147,7 +196,8 @@ fun rememberNextVisualConfig(): NextVisualConfig {
         wallpaperVersion = wallpaperVersion,
         wallpaperOpacity = wallpaperOpacity.coerceIn(0f, 1f),
         surfaceOpacity = if (hasCustomBg) surfaceOpacity.coerceIn(0f, 1f) else 1f,
-        hasCustomBg = hasCustomBg
+        hasCustomBg = hasCustomBg,
+        isAmoled = isSystemInDarkTheme() && amoledEnabled
     )
 }
 
@@ -188,11 +238,9 @@ fun NextBackgroundBox(
                 )
             }
 
-            val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-            val amoled = prefs.getBoolean("enable_amoled", false)
             val scrimBase = when {
-                amoled && isSystemInDarkTheme() -> Color.Black
-                isSystemInDarkTheme() -> Color(0xFF121212)
+                config.isAmoled -> Color.Black
+                isSystemInDarkTheme() -> Color(0xFF0B1218)
                 else -> Color.White
             }
             val dimAlpha = 1f - config.wallpaperOpacity
@@ -252,30 +300,16 @@ fun isNextHomeStyle(): Boolean {
 
 @Composable
 fun rememberNextBorder(): BorderStroke? {
-    val context = LocalContext.current
     val config = rememberNextVisualConfig()
     if (!config.isNextLayout) return null
-
-    val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-    var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
-
-    DisposableEffect(prefs) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-            if (key == "enable_amoled") {
-                amoledEnabled = sp.getBoolean("enable_amoled", false)
-            }
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
 
     val isDynamicMonet = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val resolvedMode = when (config.borderStyle) {
         "accent", "gradient", "disable" -> config.borderStyle
         else -> when {
             config.hasCustomBg -> "gradient"
-            amoledEnabled || isDynamicMonet -> "accent"
-            else -> "disable"
+            config.isAmoled || isDynamicMonet -> "accent"
+            else -> "accent"
         }
     }
 
@@ -294,7 +328,7 @@ fun rememberNextBorder(): BorderStroke? {
             remember(brush) { BorderStroke(1.dp, brush) }
         }
         "accent" -> {
-            remember(primaryColor) { BorderStroke(1.dp, primaryColor.copy(alpha = 0.80f)) }
+            remember(primaryColor) { BorderStroke(1.dp, primaryColor.copy(alpha = 0.75f)) }
         }
         else -> null
     }

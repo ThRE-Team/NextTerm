@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BorderStyle
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Opacity
@@ -25,7 +27,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -189,7 +190,10 @@ fun EnjoyCustomizationSection() {
         mutableStateOf(prefs.getString("background_mode", "default") ?: "default")
     }
     var borderStyle by remember {
-        mutableStateOf(prefs.getString("border_style", "accent") ?: "accent")
+        mutableStateOf(prefs.getString("border_style", "default") ?: "default")
+    }
+    var enableAmoled by remember {
+        mutableStateOf(prefs.getBoolean("enable_amoled", false))
     }
     var wallpaperOpacity by remember {
         mutableFloatStateOf(prefs.getFloat("wallpaper_opacity", 0.60f))
@@ -203,7 +207,8 @@ fun EnjoyCustomizationSection() {
             when (key) {
                 "home_style" -> homeStyle = sp.getString("home_style", "default") ?: "default"
                 "background_mode" -> backgroundMode = sp.getString("background_mode", "default") ?: "default"
-                "border_style" -> borderStyle = sp.getString("border_style", "accent") ?: "accent"
+                "border_style" -> borderStyle = sp.getString("border_style", "default") ?: "default"
+                "enable_amoled" -> enableAmoled = sp.getBoolean("enable_amoled", false)
                 "wallpaper_opacity" -> wallpaperOpacity = sp.getFloat("wallpaper_opacity", 0.60f)
                 "card_opacity" -> surfaceOpacity = sp.getFloat("card_opacity", 0.75f)
             }
@@ -238,6 +243,40 @@ fun EnjoyCustomizationSection() {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (isSystemInDarkTheme()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Contrast,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Mode AMOLED",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Switch(
+                    checked = enableAmoled,
+                    onCheckedChange = { checked ->
+                        enableAmoled = checked
+                        prefs.edit { putBoolean("enable_amoled", checked) }
+                    }
+                )
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+        }
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -301,7 +340,7 @@ fun EnjoyCustomizationSection() {
             ) {
                 val modes = listOf(
                     "default" to "Default",
-                    "wallpaper" to "Wallpaper",
+                    "wallpaper" to "System",
                     "image" to "Image"
                 )
                 modes.forEach { (mode, label) ->
@@ -368,9 +407,10 @@ fun EnjoyCustomizationSection() {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val borderOptions = listOf(
+                    "default" to "Default",
                     "accent" to "Accent",
                     "gradient" to "Gradient",
                     "disable" to "Disable"
