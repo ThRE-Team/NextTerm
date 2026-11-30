@@ -7,7 +7,6 @@ package id.thre.apps
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -18,7 +17,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Remove
@@ -42,7 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import id.thre.apps.backup.NextBackupScreen
 import id.thre.apps.manager.EnjoyCustomizationSection
 import id.thre.apps.term.NextTermScreenStandalone
@@ -69,23 +65,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            val prefs = remember(this) {
-                getSharedPreferences("settings", Context.MODE_PRIVATE)
-            }
-            var amoledEnabled by remember {
-                mutableStateOf(prefs.getBoolean("enable_amoled", false))
-            }
-
-            DisposableEffect(prefs) {
-                val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-                    if (key == "enable_amoled") {
-                        amoledEnabled = sp.getBoolean("enable_amoled", false)
-                    }
-                }
-                prefs.registerOnSharedPreferenceChangeListener(listener)
-                onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-            }
-
             ThreAppsTheme {
                 var currentRoute by remember { mutableStateOf(ScreenRoute.HOME) }
 
@@ -96,11 +75,6 @@ class MainActivity : ComponentActivity() {
                 when (currentRoute) {
                     ScreenRoute.HOME -> {
                         MainThemeHomeScreen(
-                            amoledEnabled = amoledEnabled,
-                            onToggleAmoled = { enabled ->
-                                prefs.edit { putBoolean("enable_amoled", enabled) }
-                                amoledEnabled = enabled
-                            },
                             onOpenTerminal = { currentRoute = ScreenRoute.TERMINAL },
                             onOpenBackup = { currentRoute = ScreenRoute.BACKUP }
                         )
@@ -327,8 +301,6 @@ private fun MainHomeTopBar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainThemeHomeScreen(
-    amoledEnabled: Boolean,
-    onToggleAmoled: (Boolean) -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBackup: () -> Unit
 ) {
@@ -338,7 +310,6 @@ private fun MainThemeHomeScreen(
 
     val cardBorder = rememberNextBorder()
     val visualConfig = rememberNextVisualConfig()
-    val isDarkSystem = isSystemInDarkTheme()
     val contentTint = if (visualConfig.hasCustomBg) {
         Color.White
     } else {
@@ -452,47 +423,20 @@ private fun MainThemeHomeScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Palette,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = "Theme & Appearance",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = contentTint
-                                )
-                            }
-
-                            if (isDarkSystem) {
-                                FilterChip(
-                                    selected = amoledEnabled,
-                                    onClick = { onToggleAmoled(!amoledEnabled) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Filled.Contrast,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = "AMOLED",
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Filled.Palette,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Theme & Appearance",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = contentTint
+                            )
                         }
 
                         HorizontalDivider(
