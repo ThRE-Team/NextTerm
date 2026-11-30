@@ -89,6 +89,7 @@ import id.thre.apps.ui.NextCard
 import id.thre.apps.ui.NextSimpleTopBar
 import id.thre.apps.ui.rememberNextBorder
 import id.thre.apps.ui.rememberNextVisualConfig
+import id.thre.apps.ui.ThreTextPrimary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
