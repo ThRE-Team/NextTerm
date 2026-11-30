@@ -16,6 +16,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -159,26 +161,37 @@ private fun MainHomeTopBar(
 
     TopAppBar(
         title = {
-            Column {
-                Text(
-                    text = "NextTerm",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_thre_nod),
+                    contentDescription = "NextTerm Logo",
+                    modifier = Modifier
+                        .padding(end = 10.dp)
+                        .size(28.dp)
                 )
-                if (versionSubtitle.isNotEmpty()) {
+                Column {
                     Text(
-                        text = versionSubtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (config.hasCustomBg) {
-                            Color.White.copy(alpha = 0.75f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        text = "NextTerm",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (versionSubtitle.isNotEmpty()) {
+                        Text(
+                            text = versionSubtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (config.hasCustomBg) {
+                                Color.White.copy(alpha = 0.75f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         },

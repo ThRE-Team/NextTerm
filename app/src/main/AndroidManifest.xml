@@ -9,7 +9,9 @@
 
     <application
         android:allowBackup="true"
-        android:label="Enjoy"
+        android:icon="@drawable/ic_thre_nod"
+        android:roundIcon="@drawable/ic_thre_nod"
+        android:label="NextTerm"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity
