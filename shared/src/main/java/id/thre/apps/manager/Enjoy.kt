@@ -86,9 +86,6 @@ fun Enjoy(
                     )
                 }
             }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
-            EnjoyCustomizationSection()
         }
     }
 }
@@ -112,41 +109,54 @@ fun AboutDialog(
     }
 }
 
+private fun resolveEnjoyLogoResId(context: Context): Int {
+    val resId = context.resources.getIdentifier("ic_thre_nod", "drawable", context.packageName)
+    return if (resId != 0) resId else android.R.drawable.sym_def_app_icon
+}
+
+private fun resolveEnjoyVersionText(context: Context): String {
+    val buildConfigTag = runCatching {
+        val clazz = Class.forName("${context.packageName}.BuildConfig")
+        clazz.getField("GIT_TAG_COMMIT").get(null) as? String
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    if (buildConfigTag != null) return buildConfigTag
+
+    return runCatching {
+        @Suppress("DEPRECATION")
+        val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+        val vName = pInfo.versionName ?: "1.0"
+        @Suppress("DEPRECATION")
+        val vCode = pInfo.longVersionCode
+        "$vName ($vCode)"
+    }.getOrDefault("1.0")
+}
+
 @Composable
 private fun EnjoyContent() {
     val context = LocalContext.current
-    val packageInfo = remember(context) {
-        runCatching {
-            @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0)
-        }.getOrNull()
-    }
+    val logoResId = remember(context) { resolveEnjoyLogoResId(context) }
     val appName = remember(context) {
         runCatching {
             val appInfo = context.applicationInfo
             context.packageManager.getApplicationLabel(appInfo).toString().ifBlank { "NextTerm" }
         }.getOrDefault("NextTerm")
     }
-    val versionText = remember(packageInfo) {
-        val vName = packageInfo?.versionName ?: "1.0"
-        @Suppress("DEPRECATION")
-        val vCode = packageInfo?.longVersionCode ?: 1L
-        "$vName ($vCode)"
-    }
+    val versionText = remember(context) { resolveEnjoyVersionText(context) }
 
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(44.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
                 shape = CircleShape
             ) {
                 Image(
-                    painter = painterResource(id = android.R.drawable.sym_def_app_icon),
+                    painter = painterResource(id = logoResId),
                     contentDescription = "icon",
-                    modifier = Modifier.scale(1.2f)
+                    modifier = Modifier.scale(1.1f)
                 )
             }
 

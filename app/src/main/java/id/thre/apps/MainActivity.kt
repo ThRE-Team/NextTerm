@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.thre.apps.backup.NextBackupScreen
+import id.thre.apps.manager.AboutDialog
 import id.thre.apps.manager.EnjoyCustomizationSection
 import id.thre.apps.term.NextTermScreenStandalone
 import id.thre.apps.ui.NextBackgroundBox
@@ -328,8 +329,8 @@ private fun MainThemeHomeScreen(
     onOpenTerminal: () -> Unit,
     onOpenBackup: () -> Unit
 ) {
+    val activity = remember(LocalContext.current) { LocalContext.current.findActivity() }
     val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
     val versionTag = remember(context) { resolveTagCommitVersion(context) }
 
     val cardBorder = rememberNextBorder()
@@ -343,6 +344,14 @@ private fun MainThemeHomeScreen(
         Color.White.copy(alpha = 0.78f)
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    var showAboutDialog by remember { mutableStateOf(false) }
+    if (showAboutDialog) {
+        AboutDialog(
+            onOpenBackup = onOpenBackup,
+            dismiss = { showAboutDialog = false }
+        )
     }
 
     NextBackgroundBox { bgConfig ->
@@ -478,9 +487,7 @@ private fun MainThemeHomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        onClick = {
-                            Toast.makeText(context, "By ThRE Team", Toast.LENGTH_SHORT).show()
-                        },
+                        onClick = { showAboutDialog = true },
                         shape = CircleShape,
                         border = cardBorder,
                         color = if (bgConfig.hasCustomBg) {
