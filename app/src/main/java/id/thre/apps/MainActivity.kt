@@ -9,8 +9,10 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,12 +25,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
 import id.thre.apps.backup.NextBackupScreen
 import id.thre.apps.manager.EnjoyCustomizationSection
 import id.thre.apps.term.NextTermScreen
@@ -37,9 +37,11 @@ import id.thre.apps.ui.NextCard
 import id.thre.apps.ui.rememberNextBorder
 import id.thre.apps.ui.rememberNextVisualConfig
 
-private const val ROUTE_HOME = "home"
-private const val ROUTE_TERMINAL = "terminal"
-private const val ROUTE_BACKUP = "backup"
+private enum class ScreenRoute {
+    HOME,
+    TERMINAL,
+    BACKUP
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,38 +92,33 @@ class MainActivity : ComponentActivity() {
             }
 
             MaterialTheme(colorScheme = colorScheme) {
-                val navController = rememberNavController()
+                var currentRoute by remember { mutableStateOf(ScreenRoute.HOME) }
 
-                NavHost(
-                    navController = navController,
-                    startDestination = ROUTE_HOME
-                ) {
-                    composable(ROUTE_HOME) {
+                BackHandler(enabled = currentRoute != ScreenRoute.HOME) {
+                    currentRoute = ScreenRoute.HOME
+                }
+
+                when (currentRoute) {
+                    ScreenRoute.HOME -> {
                         MainThemeHomeScreen(
                             darkTheme = darkTheme,
                             onToggleDarkTheme = { enabled ->
                                 prefs.edit().putBoolean("dark_theme", enabled).apply()
                                 darkTheme = enabled
                             },
-                            onOpenTerminal = {
-                                navController.navigate(ROUTE_TERMINAL) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            onOpenBackup = {
-                                navController.navigate(ROUTE_BACKUP) {
-                                    launchSingleTop = true
-                                }
-                            }
+                            onOpenTerminal = { currentRoute = ScreenRoute.TERMINAL },
+                            onOpenBackup = { currentRoute = ScreenRoute.BACKUP }
                         )
                     }
 
-                    composable(ROUTE_TERMINAL) {
+                    ScreenRoute.TERMINAL -> {
                         NextTermScreen()
                     }
 
-                    composable(ROUTE_BACKUP) {
-                        NextBackupScreen(onBack = { navController.popBackStack() })
+                    ScreenRoute.BACKUP -> {
+                        NextBackupScreen(
+                            onBack = { currentRoute = ScreenRoute.HOME }
+                        )
                     }
                 }
             }
@@ -164,7 +161,7 @@ private fun MainThemeHomeScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = if (bgConfig.hasCustomBg) {
-                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = bgConfig.topBarOpacity)
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = bgConfig.surfaceOpacity)
                         } else {
                             MaterialTheme.colorScheme.surfaceContainer
                         }
@@ -180,7 +177,6 @@ private fun MainThemeHomeScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Quick Launch Cards
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -188,8 +184,10 @@ private fun MainThemeHomeScreen(
                     NextCard(
                         cornerRadius = 20.dp,
                         border = cardBorder,
-                        onClick = onOpenTerminal,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(onClick = onOpenTerminal)
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -218,8 +216,10 @@ private fun MainThemeHomeScreen(
                     NextCard(
                         cornerRadius = 20.dp,
                         border = cardBorder,
-                        onClick = onOpenBackup,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(onClick = onOpenBackup)
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -246,7 +246,6 @@ private fun MainThemeHomeScreen(
                     }
                 }
 
-                // Theme & Appearance Card (Includes EnjoyCustomizationSection)
                 NextCard(
                     cornerRadius = 20.dp,
                     border = cardBorder,
