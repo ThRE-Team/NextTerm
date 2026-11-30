@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
@@ -45,7 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import id.thre.apps.backup.NextBackupScreen
-import id.thre.apps.manager.AboutDialog
 import id.thre.apps.manager.EnjoyCustomizationSection
 import id.thre.apps.term.NextTermScreenStandalone
 import id.thre.apps.ui.NextBackgroundBox
@@ -352,14 +350,6 @@ private fun MainThemeHomeScreen(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    var showAboutDialog by remember { mutableStateOf(false) }
-    if (showAboutDialog) {
-        AboutDialog(
-            onOpenBackup = onOpenBackup,
-            dismiss = { showAboutDialog = false }
-        )
-    }
-
     NextBackgroundBox { bgConfig ->
         Scaffold(
             containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
@@ -520,7 +510,9 @@ private fun MainThemeHomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        onClick = { showAboutDialog = true },
+                        onClick = {
+                            Toast.makeText(context, "By ThRE Team", Toast.LENGTH_SHORT).show()
+                        },
                         shape = CircleShape,
                         border = cardBorder,
                         color = if (bgConfig.hasCustomBg) {
