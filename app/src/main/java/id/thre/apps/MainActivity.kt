@@ -47,6 +47,7 @@ import id.thre.apps.manager.EnjoyCustomizationSection
 import id.thre.apps.term.NextTermScreenStandalone
 import id.thre.apps.ui.NextBackgroundBox
 import id.thre.apps.ui.NextCard
+import id.thre.apps.ui.NextVisualConfig
 import id.thre.apps.ui.ThreAppsTheme
 import id.thre.apps.ui.rememberNextBorder
 import id.thre.apps.ui.rememberNextVisualConfig
@@ -138,6 +139,46 @@ private fun executeRootReboot(reason: String?): Boolean {
     }.getOrDefault(false)
 }
 
+@Composable
+private fun TopBarTitleBlock(
+    versionSubtitle: String,
+    config: NextVisualConfig
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_thre_nod),
+            contentDescription = "NextTerm Logo",
+            modifier = Modifier
+                .padding(end = 10.dp)
+                .size(42.dp)
+        )
+        Column {
+            Text(
+                text = "NextTerm",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (versionSubtitle.isNotEmpty()) {
+                Text(
+                    text = versionSubtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (config.hasCustomBg) {
+                        Color.White.copy(alpha = 0.75f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainHomeTopBar(
@@ -162,39 +203,10 @@ private fun MainHomeTopBar(
 
     TopAppBar(
         title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_thre_nod),
-                    contentDescription = "NextTerm Logo",
-                    modifier = Modifier
-                        .padding(end = 10.dp)
-                        .size(42.dp)
-                )
-                Column {
-                    Text(
-                        text = "NextTerm",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (versionSubtitle.isNotEmpty()) {
-                        Text(
-                            text = versionSubtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (config.hasCustomBg) {
-                                Color.White.copy(alpha = 0.75f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+            TopBarTitleBlock(
+                versionSubtitle = versionSubtitle,
+                config = config
+            )
         },
         actions = {
             Surface(
