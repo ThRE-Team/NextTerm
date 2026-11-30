@@ -2,7 +2,7 @@ name: Build Next Term
 
 on:
   push:
-    branches: [ main ]
+    branches: [ term ]
     paths:
       - 'shared/src/main/java/id/thre/apps/term/**'
       - 'shared/src/main/java/id/thre/apps/ui/**'

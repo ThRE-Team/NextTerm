@@ -2,7 +2,7 @@ name: Build Next Backup
 
 on:
   push:
-    branches: [ main ]
+    branches: [ backup ]
     paths:
       - 'shared/src/main/java/id/thre/apps/backup/**'
       - 'shared/src/main/java/id/thre/apps/ui/**'
