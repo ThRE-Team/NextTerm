@@ -84,7 +84,11 @@ import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import id.thre.apps.ui.*
+import id.thre.apps.ui.NextBackgroundBox
+import id.thre.apps.ui.NextCard
+import id.thre.apps.ui.NextSimpleTopBar
+import id.thre.apps.ui.rememberNextBorder
+import id.thre.apps.ui.rememberNextVisualConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -150,7 +154,13 @@ fun NextTermScreenStandalone(onBack: (() -> Unit)? = null) {
         }
     }
 
-    val cardBorder: BorderStroke? = null
+    val cardBorder = rememberNextBorder()
+    val visualConfig = rememberNextVisualConfig()
+    val fallbackMenuBorder = BorderStroke(
+        1.dp,
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    )
+    val effectiveMenuBorder = cardBorder ?: fallbackMenuBorder
 
     val termPrefs = remember(context) {
         context.getSharedPreferences(NEXTTERM_PREFS_NAME, Context.MODE_PRIVATE)
@@ -1126,9 +1136,9 @@ fun NextTermScreenStandalone(onBack: (() -> Unit)? = null) {
         }
     }
 
-    NextBackgroundBox {
+    NextBackgroundBox { bgConfig ->
         Scaffold(
-            containerColor = Color.Transparent,
+            containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
                 NextSimpleTopBar(
                     title = "NextTerm",
@@ -1237,12 +1247,26 @@ fun NextTermScreenStandalone(onBack: (() -> Unit)? = null) {
                     ) {
                         sessions.forEachIndexed { index, session ->
                             val selected = index == activeTabIndex
+                            val tabBorder = if (selected) {
+                                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                            } else {
+                                effectiveMenuBorder
+                            }
                             Surface(
                                 shape = CircleShape,
+                                border = tabBorder,
                                 color = if (selected) {
-                                    MaterialTheme.colorScheme.primaryContainer
+                                    if (bgConfig.hasCustomBg) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = bgConfig.surfaceOpacity.coerceIn(0.45f, 0.92f))
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    }
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceContainer
+                                    if (bgConfig.hasCustomBg) {
+                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = (bgConfig.surfaceOpacity * 0.65f).coerceIn(0.25f, 0.85f))
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainer
+                                    }
                                 },
                                 contentColor = if (selected) {
                                     MaterialTheme.colorScheme.onPrimaryContainer
@@ -1295,15 +1319,22 @@ fun NextTermScreenStandalone(onBack: (() -> Unit)? = null) {
                     }
                 }
 
-                // Terminal Card Composable
+                // Terminal Card Composable (Transparent / Semi-Transparent when custom background active)
                 val terminalCard: @Composable (Modifier) -> Unit = { paneModifier ->
+                    val terminalPaneBg = if (visualConfig.hasCustomBg) {
+                        TermBgDark.copy(alpha = (visualConfig.surfaceOpacity * 0.40f).coerceIn(0.10f, 0.72f))
+                    } else {
+                        TermBgDark
+                    }
+
                     NextCard(
-                        modifier = paneModifier
+                        modifier = paneModifier,
+                        border = cardBorder
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(TermBgDark)
+                                .background(terminalPaneBg)
                         ) {
                             CompositionLocalProvider(LocalBringIntoViewSpec provides NoOpBringIntoViewSpec) {
                                 Box(
@@ -1546,7 +1577,12 @@ fun NextTermScreenStandalone(onBack: (() -> Unit)? = null) {
                 // Bottom Action Bar: Paste | Copy | History | Clear | Send
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = effectiveMenuBorder,
+                    color = if (bgConfig.hasCustomBg) {
+                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = bgConfig.surfaceOpacity)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
                     contentColor = ThreTextPrimary,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1612,7 +1648,12 @@ fun NextTermScreenStandalone(onBack: (() -> Unit)? = null) {
                                     hideKeyboardCompletely()
                                 },
                                 shape = RoundedCornerShape(16.dp),
-                                containerColor = TermMenuBg,
+                                border = effectiveMenuBorder,
+                                containerColor = if (visualConfig.hasCustomBg) {
+                                    TermMenuBg.copy(alpha = visualConfig.surfaceOpacity.coerceIn(0.65f, 0.96f))
+                                } else {
+                                    TermMenuBg
+                                },
                                 modifier = Modifier.widthIn(min = 240.dp, max = 310.dp)
                             ) {
                                 Row(

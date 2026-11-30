@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.thre.apps.ui.NextCard
+import id.thre.apps.ui.rememberNextVisualConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,11 +80,32 @@ internal fun NextTermFileManagerCard(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val visualConfig = rememberNextVisualConfig()
+
+    val effectiveBorder = cardBorder ?: BorderStroke(
+        1.dp,
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    )
+    val fmContainerColor = if (visualConfig.hasCustomBg) {
+        TermFmPaneBg.copy(alpha = (visualConfig.surfaceOpacity * 0.40f).coerceIn(0.10f, 0.72f))
+    } else {
+        TermFmPaneBg
+    }
+    val fmHeaderColor = if (visualConfig.hasCustomBg) {
+        Color(0xFF181C24).copy(alpha = (visualConfig.surfaceOpacity * 0.55f).coerceIn(0.18f, 0.80f))
+    } else {
+        Color(0xFF181C24)
+    }
+    val menuContainerColor = if (visualConfig.hasCustomBg) {
+        TermMenuBg.copy(alpha = visualConfig.surfaceOpacity.coerceIn(0.65f, 0.96f))
+    } else {
+        TermMenuBg
+    }
 
     NextCard(
         cornerRadius = 20.dp,
         border = cardBorder,
-        containerColor = TermFmPaneBg,
+        containerColor = fmContainerColor,
         contentColor = TermTextLight,
         modifier = modifier
     ) {
@@ -93,7 +115,7 @@ internal fun NextTermFileManagerCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF181C24))
+                    .background(fmHeaderColor)
                     .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 IconButton(
@@ -169,7 +191,10 @@ internal fun NextTermFileManagerCard(
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF2A303C), thickness = 1.dp)
+            HorizontalDivider(
+                color = if (visualConfig.hasCustomBg) Color(0xFF2A303C).copy(alpha = 0.55f) else Color(0xFF2A303C),
+                thickness = 1.dp
+            )
 
             // Directory & File List
             LazyColumn(
@@ -247,8 +272,8 @@ internal fun NextTermFileManagerCard(
                                 onHideKeyboard()
                             },
                             shape = RoundedCornerShape(16.dp),
-                            containerColor = TermMenuBg,
-                            border = cardBorder
+                            containerColor = menuContainerColor,
+                            border = effectiveBorder
                         ) {
                             if (isImageFile) {
                                 DropdownMenuItem(
@@ -383,8 +408,8 @@ internal fun NextTermFileManagerCard(
                                 onHideKeyboard()
                             },
                             shape = RoundedCornerShape(16.dp),
-                            containerColor = TermMenuBg,
-                            border = cardBorder
+                            containerColor = menuContainerColor,
+                            border = effectiveBorder
                         ) {
                             if (entry.isDir) {
                                 DropdownMenuItem(
@@ -515,7 +540,10 @@ internal fun NextTermFileManagerCard(
                         }
                     }
 
-                    HorizontalDivider(color = Color(0xFF1F242D), thickness = 0.5.dp)
+                    HorizontalDivider(
+                        color = if (visualConfig.hasCustomBg) Color(0xFF1F242D).copy(alpha = 0.45f) else Color(0xFF1F242D),
+                        thickness = 0.5.dp
+                    )
                 }
             }
         }
