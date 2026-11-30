@@ -4,6 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val gitDescribe = providers.exec {
+    commandLine("git", "describe", "--tags", "--always")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim() }.orElse("1.0.0").get()
+    .ifBlank { "1.0.0" }
+
+val gitCommitCount = providers.exec {
+    commandLine("git", "rev-list", "--count", "HEAD")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim().toIntOrNull() ?: 1 }.orElse(1).get()
+
 android {
     namespace = "id.thre.apps"
     compileSdk = 35
@@ -12,8 +23,9 @@ android {
         applicationId = "id.thre.apps"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = gitCommitCount
+        versionName = gitDescribe
+        buildConfigField("String", "GIT_TAG_COMMIT", "\"$gitDescribe\"")
     }
 
     buildFeatures {

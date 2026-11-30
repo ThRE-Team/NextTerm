@@ -4,14 +4,19 @@
  */
 package id.thre.apps
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -22,8 +27,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,18 +39,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import id.thre.apps.backup.NextBackupScreen
+import id.thre.apps.manager.AboutDialog
 import id.thre.apps.manager.EnjoyCustomizationSection
 import id.thre.apps.term.NextTermScreenStandalone
 import id.thre.apps.ui.NextBackgroundBox
 import id.thre.apps.ui.NextCard
-import id.thre.apps.ui.NextVisualConfig
 import id.thre.apps.ui.ThreAppsTheme
 import id.thre.apps.ui.rememberNextBorder
 import id.thre.apps.ui.rememberNextVisualConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 private enum class ScreenRoute {
     HOME,
@@ -113,120 +125,205 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun MainTitleBar(
-    title: String,
-    bgConfig: NextVisualConfig,
-    cardBorder: androidx.compose.foundation.BorderStroke?,
-    contentTint: Color,
-    onBack: (() -> Unit)? = null
-) {
-    val barBgColor = if (bgConfig.hasCustomBg) {
-        Color.Transparent
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = barBgColor,
-        contentColor = contentTint,
-        border = cardBorder,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-    ) {
-        TopAppBar(
-            title = {
-                Text(
-                    text = title,
-                    fontWeight = FontWeight.Bold,
-                    color = contentTint
-                )
-            },
-            navigationIcon = {
-                if (onBack != null) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = contentTint
-                        )
-                    }
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            ),
-            windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-        )
+private fun resolveTagCommitVersion(context: Context): String {
+    val buildConfigTag = runCatching {
+        val clazz = Class.forName("${context.packageName}.BuildConfig")
+        clazz.getField("GIT_TAG_COMMIT").get(null) as? String
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    if (buildConfigTag != null) return buildConfigTag
+
+    return runCatching {
+        @Suppress("DEPRECATION")
+        val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+        val vName = pInfo.versionName ?: "1.0"
+        @Suppress("DEPRECATION")
+        val vCode = pInfo.longVersionCode
+        "$vName ($vCode)"
+    }.getOrDefault("1.0")
+}
+
+private fun executeRootReboot(reason: String?): Boolean {
+    val cmd = if (reason.isNullOrEmpty()) {
+        "svc power reboot || reboot"
+    } else if (reason == "soft-reboot") {
+        "setprop ctl.restart surfaceflinger; setprop ctl.restart zygote"
+    } else {
+        "svc power reboot $reason || reboot $reason"
     }
+    return runCatching {
+        val proc = ProcessBuilder("su", "-c", cmd).start()
+        proc.waitFor() == 0
+    }.getOrDefault(false)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NextTermPlaceholderScreen(
-    onBack: () -> Unit
+private fun MainHomeTopBar(
+    versionSubtitle: String,
+    pillBorder: BorderStroke?,
+    onMinimizeClick: () -> Unit,
+    onCloseClick: () -> Unit
 ) {
-    val cardBorder = rememberNextBorder()
-    val visualConfig = rememberNextVisualConfig()
-    val contentTint = if (visualConfig.hasCustomBg) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val config = rememberNextVisualConfig()
+    val pillColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity)
+    val pillContentColor = if (config.hasCustomBg) {
         Color.White
     } else {
-        MaterialTheme.colorScheme.onSurface
+        contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
     }
+    val effectiveMenuBorder = pillBorder ?: BorderStroke(
+        1.dp,
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    )
 
-    NextBackgroundBox { bgConfig ->
-        Scaffold(
-            containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
-            topBar = {
-                MainTitleBar(
-                    title = "NextTerm",
-                    bgConfig = bgConfig,
-                    cardBorder = cardBorder,
-                    contentTint = contentTint,
-                    onBack = onBack
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = "NextTerm",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+                if (versionSubtitle.isNotEmpty()) {
+                    Text(
+                        text = versionSubtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (config.hasCustomBg) {
+                            Color.White.copy(alpha = 0.75f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
+        },
+        actions = {
+            Surface(
+                shape = CircleShape,
+                color = pillColor,
+                contentColor = pillContentColor,
+                border = pillBorder,
+                modifier = Modifier.padding(end = 8.dp)
             ) {
-                NextCard(
-                    cornerRadius = 20.dp,
-                    border = cardBorder,
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 2.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    // 1. Minimize
+                    IconButton(
+                        onClick = onMinimizeClick,
+                        modifier = Modifier.size(38.dp)
                     ) {
-                        Text(
-                            text = "Terminal Screen",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = contentTint
+                        Icon(
+                            imageVector = Icons.Filled.Remove,
+                            contentDescription = "Minimize",
+                            modifier = Modifier.size(20.dp)
                         )
-                        Text(
-                            text = "Hubungkan composable terminal utama dari id.thre.apps.term ke rute ScreenRoute.TERMINAL.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (visualConfig.hasCustomBg) {
-                                Color.White.copy(alpha = 0.78f)
+                    }
+
+                    // 2. Advanced Reboot Menu
+                    var showRebootMenu by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(
+                            onClick = { showRebootMenu = true },
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PowerSettingsNew,
+                                contentDescription = "Advanced Reboot",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showRebootMenu,
+                            onDismissRequest = { showRebootMenu = false },
+                            shape = RoundedCornerShape(16.dp),
+                            border = effectiveMenuBorder,
+                            containerColor = if (config.hasCustomBg) {
+                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                    alpha = config.surfaceOpacity.coerceIn(0.70f, 0.96f)
+                                )
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                                MaterialTheme.colorScheme.surfaceContainerHigh
                             }
+                        ) {
+                            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                            val rebootOptions = buildList {
+                                add("Reboot" to null)
+                                add("Soft Reboot" to "soft-reboot")
+                                @Suppress("DEPRECATION")
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && pm?.isRebootingUserspaceSupported == true) {
+                                    add("Userspace Reboot" to "userspace")
+                                }
+                                add("Recovery" to "recovery")
+                                add("Bootloader" to "bootloader")
+                                add("Download" to "download")
+                                add("EDL" to "edl")
+                            }
+
+                            rebootOptions.forEach { (label, reason) ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    },
+                                    onClick = {
+                                        showRebootMenu = false
+                                        scope.launch(Dispatchers.IO) {
+                                            val ok = executeRootReboot(reason)
+                                            if (!ok) {
+                                                launch(Dispatchers.Main) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Root access required for $label",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // 3. Close App
+                    IconButton(
+                        onClick = onCloseClick,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Close App",
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
-        }
-    }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent
+        ),
+        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -237,6 +334,10 @@ private fun MainThemeHomeScreen(
     onOpenTerminal: () -> Unit,
     onOpenBackup: () -> Unit
 ) {
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val versionTag = remember(context) { resolveTagCommitVersion(context) }
+
     val cardBorder = rememberNextBorder()
     val visualConfig = rememberNextVisualConfig()
     val isDarkSystem = isSystemInDarkTheme()
@@ -251,17 +352,26 @@ private fun MainThemeHomeScreen(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    var showAboutDialog by remember { mutableStateOf(false) }
+    if (showAboutDialog) {
+        AboutDialog(
+            onOpenBackup = onOpenBackup,
+            dismiss = { showAboutDialog = false }
+        )
+    }
+
     NextBackgroundBox { bgConfig ->
         Scaffold(
             containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
-                MainTitleBar(
-                    title = "NextTerm",
-                    bgConfig = bgConfig,
-                    cardBorder = cardBorder,
-                    contentTint = contentTint
+                MainHomeTopBar(
+                    versionSubtitle = versionTag,
+                    pillBorder = cardBorder,
+                    onMinimizeClick = { activity?.moveTaskToBack(true) },
+                    onCloseClick = { activity?.finishAndRemoveTask() }
                 )
-            }
+            },
+            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
         ) { innerPadding ->
             Column(
                 modifier = Modifier
@@ -410,20 +520,21 @@ private fun MainThemeHomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
+                        onClick = { showAboutDialog = true },
                         shape = CircleShape,
                         border = cardBorder,
                         color = if (bgConfig.hasCustomBg) {
-                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = bgConfig.surfaceOpacity)
+                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = bgConfig.surfaceOpacity)
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainer
+                            MaterialTheme.colorScheme.surfaceContainerHigh
                         },
                         contentColor = contentTint
                     ) {
                         Text(
                             text = "linex Project",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp)
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 9.dp)
                         )
                     }
                 }
