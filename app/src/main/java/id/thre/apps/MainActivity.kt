@@ -166,12 +166,10 @@ private fun MainHomeTopBar(
         title = {
             val density = LocalDensity.current
             var textBlockHeightPx by remember { mutableIntStateOf(0) }
-            val logoSizeDp = remember(textBlockHeightPx, density) {
-                if (textBlockHeightPx > 0) {
-                    with(density) { textBlockHeightPx.toDp() }
-                } else {
-                    36.dp
-                }
+            val logoSizeDp = if (textBlockHeightPx > 0) {
+                with(density) { textBlockHeightPx.toDp() }
+            } else {
+                36.dp
             }
 
             Row(
