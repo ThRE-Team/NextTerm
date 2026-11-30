@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Terminal
@@ -31,11 +32,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import id.thre.apps.backup.NextBackupScreen
 import id.thre.apps.manager.EnjoyCustomizationSection
-import id.thre.apps.term.NextTermScreen
 import id.thre.apps.ui.NextBackgroundBox
 import id.thre.apps.ui.NextCard
 import id.thre.apps.ui.rememberNextBorder
 import id.thre.apps.ui.rememberNextVisualConfig
+import id.thre.apps.term.NextTermScreenStandalone
 
 private enum class ScreenRoute {
     HOME,
@@ -112,12 +113,96 @@ class MainActivity : ComponentActivity() {
                     }
 
                     ScreenRoute.TERMINAL -> {
-                        NextTermScreen()
+                        NextTermScreenStandalone(
+                            onBack = { currentRoute = ScreenRoute.HOME }
+                        )
                     }
 
                     ScreenRoute.BACKUP -> {
                         NextBackupScreen(
                             onBack = { currentRoute = ScreenRoute.HOME }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NextTermPlaceholderScreen(
+    onBack: () -> Unit
+) {
+    val cardBorder = rememberNextBorder()
+    val visualConfig = rememberNextVisualConfig()
+    val contentTint = if (visualConfig.hasCustomBg) {
+        Color.White
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+
+    NextBackgroundBox { bgConfig ->
+        Scaffold(
+            containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "NextTerm",
+                            fontWeight = FontWeight.Bold,
+                            color = contentTint
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = contentTint
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (bgConfig.hasCustomBg) {
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = bgConfig.surfaceOpacity)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        }
+                    )
+                )
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                NextCard(
+                    cornerRadius = 20.dp,
+                    border = cardBorder,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Terminal Screen",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = contentTint
+                        )
+                        Text(
+                            text = "Hubungkan composable terminal utama dari id.thre.apps.term ke rute ScreenRoute.TERMINAL.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (visualConfig.hasCustomBg) {
+                                Color.White.copy(alpha = 0.78f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         )
                     }
                 }
