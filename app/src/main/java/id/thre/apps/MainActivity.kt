@@ -36,7 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,8 +164,10 @@ private fun MainHomeTopBar(
 
     TopAppBar(
         title = {
+            val density = LocalDensity.current
+            var textBlockHeightDp by remember { mutableStateOf(36.dp) }
+
             Row(
-                modifier = Modifier.height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(
@@ -171,10 +175,15 @@ private fun MainHomeTopBar(
                     contentDescription = "NextTerm Logo",
                     modifier = Modifier
                         .padding(end = 10.dp)
-                        .fillMaxHeight()
-                        .aspectRatio(1f)
+                        .size(textBlockHeightDp)
                 )
-                Column {
+                Column(
+                    modifier = Modifier.onSizeChanged { size ->
+                        if (size.height > 0) {
+                            textBlockHeightDp = with(density) { size.height.toDp() }
+                        }
+                    }
+                ) {
                     Text(
                         text = "NextTerm",
                         style = MaterialTheme.typography.titleLarge,
