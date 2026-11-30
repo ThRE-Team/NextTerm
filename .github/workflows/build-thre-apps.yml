@@ -5,7 +5,10 @@ on:
     branches: [ main ]
     paths:
       - 'app/**'
-      - 'shared/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
       - '.github/workflows/build-thre-apps.yml'
   workflow_dispatch:
     inputs:
@@ -48,9 +51,9 @@ jobs:
           chmod +x gradlew
           echo "Git Tag/Commit: $(git describe --tags --always 2>/dev/null || echo 'unknown')"
           if [ "${{ github.event.inputs.build_type }}" = "debug" ]; then
-            ./gradlew assembleThreAppsDebug
+            ./gradlew assembleDebug
           else
-            ./gradlew assembleThreAppsRelease
+            ./gradlew assembleRelease
           fi
 
       - name: Sign Release APK (Opsional jika Secrets tersedia)
@@ -61,7 +64,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          UNSIGNED_APK=$(find app/build/outputs/apk/threApps/release -name "*-unsigned.apk" | head -n 1)
+          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*-unsigned.apk" | head -n 1)
           if [ -n "$UNSIGNED_APK" ] && [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
             BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
@@ -71,13 +74,15 @@ jobs:
               --ks-pass env:KEYSTORE_PASSWORD \
               --ks-key-pass env:KEY_PASSWORD \
               --key-alias "$KEY_ALIAS" \
-              --out "app/build/outputs/apk/threApps/release/ThRE-Apps-signed.apk" \
+              --out "app/build/outputs/apk/release/NextTerm-id.thre-signed.apk" \
               aligned.apk
           fi
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ThRE-Apps-APK
-          path: app/build/outputs/apk/threApps/**/*.apk
+          name: NextTerm-id.thre-APK
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
