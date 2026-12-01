@@ -193,7 +193,8 @@ private fun skipQuotedOrComment(text: String, pos: Int): Int {
 
 /**
  * 2. func() { ... }
- * Menandai dari awal baris deklarasi/pemanggilan (melewati parameter (...)) hingga '}' penutup luar.
+ * Marks from the declaration/call header line (skipping (...) params) to the outer closing '}'.
+ * If the selected line is a statement inside a block (e.g. "return;"), falls back to the enclosing block.
  */
 private fun selectFuncBraceBlock(text: String, selStart: Int): TextRange? {
     val blockStart = lineStartOf(text, selStart)
@@ -213,6 +214,9 @@ private fun selectFuncBraceBlock(text: String, selStart: Int): TextRange? {
             ')' -> if (parenDepth > 0) parenDepth--
             '[' -> bracketDepth++
             ']' -> if (bracketDepth > 0) bracketDepth--
+            ';', '}' -> if (parenDepth == 0 && bracketDepth == 0) {
+                break
+            }
             '{' -> if (parenDepth == 0 && bracketDepth == 0) {
                 openBraceIdx = i
                 break
@@ -221,14 +225,20 @@ private fun selectFuncBraceBlock(text: String, selStart: Int): TextRange? {
         i++
     }
 
-    if (openBraceIdx == -1) return null
-    val closeBraceIdx = findMatchingDelimiter(text, openBraceIdx, '{', '}') ?: return null
-    return TextRange(blockStart, (closeBraceIdx + 1).coerceAtMost(text.length))
+    if (openBraceIdx != -1) {
+        val closeBraceIdx = findMatchingDelimiter(text, openBraceIdx, '{', '}') ?: return null
+        return TextRange(blockStart, (closeBraceIdx + 1).coerceAtMost(text.length))
+    }
+
+    val enclosingOpen = findEnclosingOpenBrace(text, selStart) ?: return null
+    val enclosingClose = findMatchingDelimiter(text, enclosingOpen, '{', '}') ?: return null
+    val headerStart = findBlockHeaderStart(text, enclosingOpen)
+    return TextRange(headerStart, (enclosingClose + 1).coerceAtMost(text.length))
 }
 
 /**
  * 3. block { ... }
- * Menandai blok kurung kurawal terdekat tanpa wajib melewati parameter (...) di atasnya.
+ * Marks the nearest { ... } block without crossing ';' or unmatched '}' into unrelated blocks.
  */
 private fun selectNearestBraceBlock(text: String, selStart: Int): TextRange? {
     val blockStart = lineStartOf(text, selStart)
@@ -240,29 +250,20 @@ private fun selectNearestBraceBlock(text: String, selStart: Int): TextRange? {
             i = skipped
             continue
         }
-        if (text[i] == '{') {
-            openBraceIdx = i
-            break
+        when (text[i]) {
+            ';', '}' -> break
+            '{' -> {
+                openBraceIdx = i
+                break
+            }
         }
         i++
     }
+
     if (openBraceIdx == -1) {
-        // Mundur cari '{' pembuka yang membungkus seleksi saat ini
-        var depth = 0
-        var j = selStart
-        while (j >= 0) {
-            if (text[j] == '}') depth++
-            else if (text[j] == '{') {
-                if (depth == 0) {
-                    openBraceIdx = j
-                    break
-                }
-                depth--
-            }
-            j--
-        }
+        openBraceIdx = findEnclosingOpenBrace(text, selStart) ?: return null
     }
-    if (openBraceIdx == -1) return null
+
     val closeBraceIdx = findMatchingDelimiter(text, openBraceIdx, '{', '}') ?: return null
     val effectiveStart = minOf(blockStart, lineStartOf(text, openBraceIdx))
     return TextRange(effectiveStart, (closeBraceIdx + 1).coerceAtMost(text.length))
@@ -286,8 +287,12 @@ private fun selectDelimitedCallBlock(
             i = skipped
             continue
         }
-        if (text[i] == openChar) {
+        val c = text[i]
+        if (c == openChar) {
             openIdx = i
+            break
+        }
+        if (c == ';' || c == '{' || c == '}') {
             break
         }
         i++
@@ -322,6 +327,43 @@ private fun findMatchingDelimiter(
         i++
     }
     return null
+}
+
+private fun findEnclosingOpenBrace(text: String, fromIndex: Int): Int? {
+    var depth = 0
+    var j = (fromIndex - 1).coerceAtMost(text.length - 1)
+    while (j >= 0) {
+        when (text[j]) {
+            '}' -> depth++
+            '{' -> {
+                if (depth == 0) return j
+                depth--
+            }
+        }
+        j--
+    }
+    return null
+}
+
+private fun findBlockHeaderStart(text: String, openBraceIdx: Int): Int {
+    var scan = (openBraceIdx - 1).coerceAtLeast(0)
+    while (scan > 0 && text[scan].isWhitespace()) {
+        scan--
+    }
+    if (scan >= 0 && text[scan] == ')') {
+        var parenDepth = 0
+        while (scan >= 0) {
+            when (text[scan]) {
+                ')' -> parenDepth++
+                '(' -> {
+                    parenDepth--
+                    if (parenDepth == 0) break
+                }
+            }
+            scan--
+        }
+    }
+    return lineStartOf(text, scan.coerceAtLeast(0))
 }
 
 /**
