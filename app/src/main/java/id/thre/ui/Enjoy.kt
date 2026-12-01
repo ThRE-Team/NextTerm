@@ -2,6 +2,7 @@
  * Enjoy - About & Customization Dialog
  * Copyright (C) 2026 ThRE Team
  */
+
 package id.thre.ui
 
 import android.content.Context
@@ -9,7 +10,6 @@ import android.content.SharedPreferences
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +47,8 @@ fun Enjoy(
     onOpenBackup: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
+    val isStandaloneThre = remember(context) { context.packageName == "id.thre" }
     val cardBorder = rememberNextBorder()
 
     NextCard(
@@ -60,33 +62,37 @@ fun Enjoy(
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp)
         ) {
+            // Selalu tampilkan info app & versi
             EnjoyContent()
 
-            if (onOpenBackup != null) {
-                Spacer(modifier = Modifier.height(14.dp))
-                FilledTonalButton(
-                    onClick = {
-                        onDismiss?.invoke()
-                        onOpenBackup()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Archive,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Next Backup Manager",
-                        fontWeight = FontWeight.Bold
-                    )
+            // Munculkan tombol backup & pengaturan kustomisasi hanya untuk paket selain id.thre
+            if (!isStandaloneThre) {
+                if (onOpenBackup != null) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    FilledTonalButton(
+                        onClick = {
+                            onDismiss?.invoke()
+                            onOpenBackup()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Archive,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Next Backup Manager",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
-            }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
-            EnjoyCustomizationSection()
+                HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
+                EnjoyCustomizationSection()
+            }
         }
     }
 }
@@ -160,9 +166,7 @@ private fun EnjoyContent() {
                     modifier = Modifier.scale(1.1f)
                 )
             }
-
             Spacer(modifier = Modifier.width(12.dp))
-
             Column {
                 Text(
                     text = appName,
@@ -170,15 +174,12 @@ private fun EnjoyContent() {
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 18.sp
                 )
-
                 Text(
                     text = versionText,
                     style = MaterialTheme.typography.bodySmall,
                     fontSize = 14.sp
                 )
-
                 Spacer(modifier = Modifier.height(6.dp))
-
                 Text(
                     text = "linex Project",
                     style = MaterialTheme.typography.bodySmall,
@@ -192,7 +193,9 @@ private fun EnjoyContent() {
 @Composable
 fun EnjoyCustomizationSection() {
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
+    val prefs = remember(context) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    }
     val visualConfig = rememberNextVisualConfig()
 
     var homeStyle by remember {
@@ -226,7 +229,9 @@ fun EnjoyCustomizationSection() {
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
     }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
@@ -240,10 +245,9 @@ fun EnjoyCustomizationSection() {
                         input.copyTo(output)
                     }
                 }
-                val version = System.currentTimeMillis()
                 prefs.edit {
                     putString("background_mode", "image")
-                    putLong("wallpaper_version", version)
+                    putLong("wallpaper_version", System.currentTimeMillis())
                 }
                 backgroundMode = "image"
             } catch (_: Exception) {
@@ -255,39 +259,37 @@ fun EnjoyCustomizationSection() {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (isSystemInDarkTheme()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Contrast,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "Mode AMOLED",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Switch(
-                    checked = enableAmoled,
-                    onCheckedChange = { checked ->
-                        enableAmoled = checked
-                        prefs.edit { putBoolean("enable_amoled", checked) }
-                    }
+                Icon(
+                    imageVector = Icons.Filled.Contrast,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Mode AMOLED",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
                 )
             }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+            Switch(
+                checked = enableAmoled,
+                onCheckedChange = { checked ->
+                    enableAmoled = checked
+                    prefs.edit { putBoolean("enable_amoled", checked) }
+                }
+            )
         }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -321,7 +323,9 @@ fun EnjoyCustomizationSection() {
                         prefs.edit { putString("home_style", style) }
                         homeStyle = style
                     },
-                    label = { Text(label, style = MaterialTheme.typography.labelMedium) }
+                    label = {
+                        Text(label, style = MaterialTheme.typography.labelMedium)
+                    }
                 )
             }
         }
@@ -379,7 +383,9 @@ fun EnjoyCustomizationSection() {
                                 }
                             }
                         },
-                        label = { Text(label, style = MaterialTheme.typography.labelMedium) }
+                        label = {
+                            Text(label, style = MaterialTheme.typography.labelMedium)
+                        }
                     )
                 }
             }
@@ -457,7 +463,6 @@ fun EnjoyCustomizationSection() {
                         prefs.edit { putFloat("wallpaper_opacity", value) }
                     }
                 )
-
                 EnjoyOpacitySlider(
                     icon = Icons.Filled.Opacity,
                     title = "Surface Opacity",
