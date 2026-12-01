@@ -84,6 +84,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import id.thre.apps.EditTextScreen
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
 import id.thre.ui.NextSimpleTopBar
@@ -117,6 +118,7 @@ fun NTermScreen(onBack: (() -> Unit)? = null) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
+    var editingEntry by remember { mutableStateOf<NextTermFmEntry?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -1511,7 +1513,7 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
                         onRunUniversalApkInstall = { path, name -> runUniversalApkInstall(activeSession, path, name) },
                         onExtractZipEntry = { entry -> extractZipEntry(entry, activeSession) },
                         onViewTextFile = { entry -> viewTextFileInTerminal(entry, activeSession) },
-                        onEditTextFile = { entry -> openTextEditorForEntry(entry, activeSession) },
+                        onEditTextFile = { entry -> editingEntry = entry },
                         onExecuteEntry = { entry -> executeFmEntry(activeSession, entry) },
                         onOpenWithSystem = { file -> openFileWithSystem(activeSession, file) },
                         onRequestRename = { entry -> renameTarget = entry },
@@ -1939,4 +1941,15 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
             syncScreenText(activeSession, true)
         }
     )
+
+    editingEntry?.let { entry ->
+        EditTextScreen(
+            filePath = entry.fullPath,
+            isRoot = activeSession.isRootShell,
+            onBack = { editingEntry = null },
+            onSaved = {
+                refreshFileManager(activeSession.currentDir, activeSession.isRootShell)
+            }
+        )
+    }
 }
