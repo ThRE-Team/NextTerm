@@ -7,9 +7,11 @@ package id.thre.apps
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -34,13 +38,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.WrapText
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.TextDecrease
 import androidx.compose.material.icons.filled.TextIncrease
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,8 +72,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextRange
@@ -91,6 +101,7 @@ private const val EDITOR_PREFS_NAME = "thre_text_editor_prefs"
 private const val KEY_SHOW_LINE_NUMBERS = "show_line_numbers"
 private const val KEY_WORD_WRAP = "word_wrap"
 private const val KEY_FONT_SIZE = "font_size_sp"
+private const val KEY_SELECT_BLOCK_MODE = "select_block_mode"
 
 private val QuickEditorSymbols = listOf(
     "Tab" to "    ",
@@ -139,7 +150,7 @@ private fun readTextFileWithSuFallback(
     val stderr = proc.errorStream.bufferedReader().readText().trim()
     val exitCode = proc.waitFor()
     if (exitCode != 0) {
-        error(stderr.ifBlank { "Gagal membaca file dengan su (exit=$exitCode)" })
+        error(stderr.ifBlank { "Failed to read file with su (exit=$exitCode)" })
     }
     stdout to true
 }
@@ -187,7 +198,7 @@ private fun writeTextFileWithSuFallback(
     val output = proc.inputStream.bufferedReader().readText().trim()
     val exitCode = proc.waitFor()
     if (exitCode != 0) {
-        error(output.ifBlank { "Gagal menyimpan file dengan su (exit=$exitCode)" })
+        error(output.ifBlank { "Failed to save file with su (exit=$exitCode)" })
     }
     target.name to true
 }
@@ -301,7 +312,7 @@ private fun applyBlockOutdent(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun EditTextScreen(
     filePath: String? = null,
@@ -312,6 +323,7 @@ fun EditTextScreen(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val prefs = remember(context) {
         context.getSharedPreferences(EDITOR_PREFS_NAME, Context.MODE_PRIVATE)
@@ -329,6 +341,14 @@ fun EditTextScreen(
     var fontSizeSp by remember {
         mutableFloatStateOf(prefs.getFloat(KEY_FONT_SIZE, 13.5f).coerceIn(11f, 22f))
     }
+    var selectMode by remember {
+        mutableStateOf(
+            SelectBlockMode.fromId(
+                prefs.getString(KEY_SELECT_BLOCK_MODE, SelectBlockMode.AUTO.id)
+            )
+        )
+    }
+    var showSelectModeMenu by remember { mutableStateOf(false) }
 
     var usedRootAccess by remember(isRoot) { mutableStateOf(isRoot) }
     var showDiscardDialog by remember { mutableStateOf(false) }
@@ -367,7 +387,7 @@ fun EditTextScreen(
                 if (initialContent.isEmpty()) {
                     Toast.makeText(
                         context,
-                        "Gagal baca file: ${err.message ?: "error"}",
+                        "Failed to read file: ${err.message ?: "error"}",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -423,7 +443,7 @@ fun EditTextScreen(
                 usedRootAccess = usedRootAccess || viaSu
                 savedSnapshot = contentToSave
                 val modeBadge = if (viaSu) " [su]" else ""
-                Toast.makeText(context, "Tersimpan: $savedName$modeBadge", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Saved: $savedName$modeBadge", Toast.LENGTH_SHORT).show()
                 onSaved?.invoke(targetPath)
                 if (exitAfterSave) {
                     onBack()
@@ -431,7 +451,7 @@ fun EditTextScreen(
             }.onFailure { err ->
                 Toast.makeText(
                     context,
-                    "Gagal simpan: ${err.message ?: "error"}",
+                    "Failed to save: ${err.message ?: "error"}",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -441,8 +461,8 @@ fun EditTextScreen(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Perubahan Belum Disimpan") },
-            text = { Text("Simpan perubahan pada $fileName sebelum keluar?") },
+            title = { Text("Unsaved Changes") },
+            text = { Text("Save changes to $fileName before exiting?") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -450,7 +470,7 @@ fun EditTextScreen(
                         saveFile(exitAfterSave = true)
                     }
                 ) {
-                    Text("Simpan & Keluar")
+                    Text("Save & Exit")
                 }
             },
             dismissButton = {
@@ -460,7 +480,7 @@ fun EditTextScreen(
                         onBack()
                     }
                 ) {
-                    Text("Buang")
+                    Text("Discard")
                 }
             }
         )
@@ -629,7 +649,7 @@ fun EditTextScreen(
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     if (fieldValue.text.isEmpty()) {
                                         Text(
-                                            text = "Tulis atau edit teks / patch di sini...",
+                                            text = "Write or edit text / patch here...",
                                             style = editorTextStyle.copy(color = subTextColor)
                                         )
                                     }
@@ -738,6 +758,104 @@ fun EditTextScreen(
                                 )
                             }
 
+                            Box {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .combinedClickable(
+                                            onClick = {
+                                                fieldValue = smartSelectOrSelectAll(
+                                                    current = fieldValue,
+                                                    mode = selectMode,
+                                                    fileName = fileName
+                                                )
+                                            },
+                                            onLongClick = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                showSelectModeMenu = true
+                                            }
+                                        )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.SelectAll,
+                                        contentDescription = "Select All / Smart Block Select (${selectMode.label})",
+                                        tint = if (!fieldValue.selection.collapsed) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            textColor
+                                        },
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                DropdownMenu(
+                                    expanded = showSelectModeMenu,
+                                    onDismissRequest = { showSelectModeMenu = false },
+                                    modifier = Modifier.heightIn(max = 320.dp)
+                                ) {
+                                    SelectBlockMode.entries.forEach { option ->
+                                        val isSelected = option == selectMode
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = option.label,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontFamily = if (option == SelectBlockMode.AUTO) {
+                                                        FontFamily.Default
+                                                    } else {
+                                                        FontFamily.Monospace
+                                                    },
+                                                    fontWeight = if (isSelected) {
+                                                        FontWeight.Bold
+                                                    } else {
+                                                        FontWeight.Normal
+                                                    },
+                                                    color = if (isSelected) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    }
+                                                )
+                                            },
+                                            trailingIcon = if (isSelected) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                            onClick = {
+                                                selectMode = option
+                                                prefs.edit()
+                                                    .putString(KEY_SELECT_BLOCK_MODE, option.id)
+                                                    .apply()
+                                                showSelectModeMenu = false
+                                                if (!fieldValue.selection.collapsed) {
+                                                    fieldValue = smartSelectOrSelectAll(
+                                                        current = fieldValue,
+                                                        mode = option,
+                                                        fileName = fileName
+                                                    )
+                                                } else {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Select mode: ${option.label}",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
                             IconButton(
                                 onClick = {
                                     val selectedText = if (!fieldValue.selection.collapsed) {
@@ -748,7 +866,7 @@ fun EditTextScreen(
                                         fieldValue.text
                                     }
                                     clipboard.setText(AnnotatedString(selectedText))
-                                    Toast.makeText(context, "Disalin ke clipboard", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.size(36.dp)
                             ) {
