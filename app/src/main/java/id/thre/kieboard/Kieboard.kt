@@ -24,11 +24,13 @@ import android.text.InputFilter
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -54,6 +56,7 @@ class Kieboard : Activity() {
     private var colorAccentText: Int = 0
     private var colorText: Int = 0
     private var colorSubText: Int = 0
+    private var isDarkTheme: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,30 +70,74 @@ class Kieboard : Activity() {
         @Suppress("DEPRECATION")
         window.navigationBarColor = colorBg
 
-        val scrollView = ScrollView(this).apply {
-            setBackgroundColor(colorBg)
-        }
+        val basePadH = dp(16)
+        val basePadTop = dp(22)
+        val basePadBottom = dp(28)
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val pad = dp(16)
-            setPadding(pad, dp(22), pad, dp(28))
+            setPadding(basePadH, basePadTop, basePadH, basePadBottom)
+        }
+
+        val scrollView = ScrollView(this).apply {
+            setBackgroundColor(colorBg)
+            clipToPadding = false
+            setOnApplyWindowInsetsListener { _, insets ->
+                val sysBars = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    insets.getInsets(WindowInsets.Type.systemBars())
+                } else {
+                    @Suppress("DEPRECATION")
+                    android.graphics.Insets.of(
+                        insets.systemWindowInsetLeft,
+                        insets.systemWindowInsetTop,
+                        insets.systemWindowInsetRight,
+                        insets.systemWindowInsetBottom
+                    )
+                }
+                container.setPadding(
+                    basePadH + sysBars.left,
+                    basePadTop + sysBars.top,
+                    basePadH + sysBars.right,
+                    basePadBottom + sysBars.bottom
+                )
+                insets
+            }
         }
         scrollView.addView(container)
 
-        // Header
-        val header = TextView(this).apply {
-            text = "Kieboard Settings"
-            setTextColor(colorText)
-            textSize = 22f
+        // Header with Logo
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
                 leftMargin = dp(4)
             }
         }
-        container.addView(header)
+
+        val logoView = ImageView(this).apply {
+            setImageResource(resolveLogoResId())
+            contentDescription = "Kieboard Logo"
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply {
+                rightMargin = dp(12)
+            }
+        }
+        headerRow.addView(logoView)
+
+        val header = TextView(this).apply {
+            text = "Kieboard Settings"
+            setTextColor(colorText)
+            textSize = 22f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        headerRow.addView(header)
+        container.addView(headerRow)
 
         // Quick Setup Capsule Buttons
         val setupRow = LinearLayout(this).apply {
@@ -201,6 +248,29 @@ class Kieboard : Activity() {
         addAboutItem(cardAbout)
 
         setContentView(scrollView)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val prevBg = colorBg
+        val prevCard = colorCard
+        initColors()
+        if (colorBg != prevBg || colorCard != prevCard) {
+            recreate()
+        }
+    }
+
+    private fun resolveLogoResId(): Int {
+        val id = resources.getIdentifier("ic_kieboard_logo", "drawable", packageName)
+        return if (id != 0) id else android.R.drawable.sym_def_app_icon
+    }
+
+    private fun resolveDialogTheme(): Int {
+        return if (isDarkTheme) {
+            android.R.style.Theme_DeviceDefault_Dialog_Alert
+        } else {
+            android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+        }
     }
 
     private fun createCard(parent: LinearLayout): LinearLayout {
@@ -356,6 +426,8 @@ class Kieboard : Activity() {
         val etHex = EditText(this).apply {
             isSingleLine = true
             hint = "#RRGGBB"
+            setTextColor(colorText)
+            setHintTextColor(colorSubText)
             setText(formatHexColor(selectedColor))
             filters = arrayOf(InputFilter.LengthFilter(9))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -460,7 +532,7 @@ class Kieboard : Activity() {
             }
         })
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, resolveDialogTheme())
             .setTitle("Font color")
             .setView(dialogScroll)
             .setNeutralButton("Default") { _, _ ->
@@ -478,6 +550,7 @@ class Kieboard : Activity() {
     private fun addSliderRow(parent: LinearLayout, label: String, seekBar: SeekBar) {
         val tv = TextView(this).apply {
             text = label
+            setTextColor(colorSubText)
             textSize = 13f
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -531,7 +604,7 @@ class Kieboard : Activity() {
             else -> 0
         }
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, resolveDialogTheme())
             .setTitle("Background")
             .setSingleChoiceItems(items, checkedItem) { dialog, which ->
                 dialog.dismiss()
@@ -658,7 +731,7 @@ class Kieboard : Activity() {
             else -> 0
         }
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, resolveDialogTheme())
             .setTitle("Key borders")
             .setSingleChoiceItems(items, checkedItem) { dialog, which ->
                 dialog.dismiss()
@@ -764,6 +837,7 @@ class Kieboard : Activity() {
         val initialScale = prefs.heightScale
         val tvPreview = TextView(this).apply {
             text = "$initialScale%"
+            setTextColor(colorText)
             textSize = 18f
             gravity = Gravity.CENTER
         }
@@ -787,7 +861,7 @@ class Kieboard : Activity() {
         }
         dialogBox.addView(seekBar)
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, resolveDialogTheme())
             .setTitle("Keyboard height scale")
             .setView(dialogBox)
             .setNeutralButton("Reset (100%)") { _, _ ->
@@ -812,6 +886,7 @@ class Kieboard : Activity() {
                 nightMode == Configuration.UI_MODE_NIGHT_YES
             }
         }
+        isDarkTheme = isDark
         val isAmoled = isDark && prefs.isEnjoyAmoledEnabled()
 
         if (isDark) {
@@ -884,6 +959,7 @@ class Kieboard : Activity() {
         val initialVal = prefs.topCornerRadius
         val tvPreview = TextView(this).apply {
             text = if (initialVal == 0) "Default (0dp)" else "${initialVal}dp"
+            setTextColor(colorText)
             textSize = 18f
             gravity = Gravity.CENTER
         }
@@ -907,7 +983,7 @@ class Kieboard : Activity() {
         }
         dialogBox.addView(seekBar)
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, resolveDialogTheme())
             .setTitle("Top corner radius")
             .setView(dialogBox)
             .setNeutralButton("Default (0dp)") { _, _ ->
@@ -962,6 +1038,7 @@ class Kieboard : Activity() {
         val initialVal = prefs.keyBorderRadius
         val tvPreview = TextView(this).apply {
             text = if (initialVal == 8) "Default (8dp)" else "${initialVal}dp"
+            setTextColor(colorText)
             textSize = 18f
             gravity = Gravity.CENTER
         }
@@ -985,7 +1062,7 @@ class Kieboard : Activity() {
         }
         dialogBox.addView(seekBar)
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, resolveDialogTheme())
             .setTitle("Key border radius")
             .setView(dialogBox)
             .setNeutralButton("Default (8dp)") { _, _ ->
@@ -1119,6 +1196,7 @@ class Kieboard : Activity() {
 
         val tvGradLabel = TextView(this).apply {
             text = "Gradient (2 colors)"
+            setTextColor(colorText)
             textSize = 15f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -1152,6 +1230,8 @@ class Kieboard : Activity() {
         val etHex = EditText(this).apply {
             isSingleLine = true
             hint = "#RRGGBB"
+            setTextColor(colorText)
+            setHintTextColor(colorSubText)
             setText(formatHexColor(colors[0]))
             filters = arrayOf(InputFilter.LengthFilter(9))
         }
@@ -1304,7 +1384,7 @@ class Kieboard : Activity() {
             }
         })
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, resolveDialogTheme())
             .setTitle("Background color")
             .setView(dialogScroll)
             .setNeutralButton("Default") { _, _ ->
@@ -1364,7 +1444,7 @@ class Kieboard : Activity() {
         val options = arrayOf("Default (1 - 0)", "Custom")
         val checkedItem = if (prefs.isOverrideNumberRowEnabled) 1 else 0
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, resolveDialogTheme())
             .setTitle("Override number row")
             .setSingleChoiceItems(options, checkedItem) { dialog, which ->
                 dialog.dismiss()
@@ -1387,6 +1467,7 @@ class Kieboard : Activity() {
 
         val tvHint = TextView(this).apply {
             text = "Masukkan maksimal 10 item dipisah koma (,).\nBisa lebih dari 1 huruf per tombol."
+            setTextColor(colorSubText)
             textSize = 13.5f
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1397,21 +1478,28 @@ class Kieboard : Activity() {
 
         val etInput = EditText(this).apply {
             isSingleLine = true
+            setTextColor(colorText)
+            setHintTextColor(colorSubText)
             setText(prefs.customNumberRowItems)
             hint = "(, ), {, }, [, ], ;, =, /, \\"
         }
         box.addView(etInput)
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, resolveDialogTheme())
             .setTitle("Custom number row")
             .setView(box)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Apply") { _, _ ->
-                val raw = etInput.text.toString().trim()
-                if (raw.isEmpty()) {
+                val normalizedItems = etInput.text.toString()
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .take(10)
+
+                if (normalizedItems.isEmpty()) {
                     prefs.isOverrideNumberRowEnabled = false
                 } else {
-                    prefs.customNumberRowItems = raw
+                    prefs.customNumberRowItems = normalizedItems.joinToString(", ")
                     prefs.isOverrideNumberRowEnabled = true
                     prefs.isNumberRowEnabled = true
                 }
@@ -1476,12 +1564,14 @@ class Kieboard : Activity() {
 
         val etInput = EditText(this).apply {
             isSingleLine = true
+            setTextColor(colorText)
+            setHintTextColor(colorSubText)
             setText(prefs.spaceText)
             hint = "linex Project"
         }
         box.addView(etInput)
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, resolveDialogTheme())
             .setTitle("Spacebar text")
             .setView(box)
             .setNeutralButton("Default") { _, _ ->
@@ -1535,7 +1625,8 @@ class Kieboard : Activity() {
         row.addView(tvSummary)
 
         row.setOnClickListener {
-            AlertDialog.Builder(this)
+            AlertDialog.Builder(this, resolveDialogTheme())
+                .setIcon(resolveLogoResId())
                 .setTitle("About Kieboard")
                 .setMessage("Version: $versionName | HydraGen\nAuthor: ThRE Team\n\nLightweight AOSP-style Keyboard.")
                 .setPositiveButton("Enjoy Your Life...", null)

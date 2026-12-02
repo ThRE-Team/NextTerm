@@ -252,6 +252,7 @@ class KieboardView(context: Context) : View(context) {
         isExtShiftActive = !isExtShiftActive
         if (currentMode == MODE_QWERTY) {
             buildKeys()
+            requestLayout()
         }
         invalidate()
     }
@@ -262,6 +263,7 @@ class KieboardView(context: Context) : View(context) {
         isExtShiftActive = false
         if (currentMode == MODE_QWERTY) {
             buildKeys()
+            requestLayout()
         }
         invalidate()
     }
@@ -1835,5 +1837,31 @@ class KieboardView(context: Context) : View(context) {
             arrayOf("&", "%", "+", "\"", "-", ":", "'", "@"),
             arrayOf(";", "/", "(", ")", "#", "!", ",", "?")
         )
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        requestApplyInsets()
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
+        } else {
+            @Suppress("DEPRECATION")
+            insets.systemWindowInsetBottom
+        }
+        if (bottom != navBarInsetBottom) {
+            navBarInsetBottom = bottom
+            requestLayout()
+            invalidate()
+        }
+        return super.onApplyWindowInsets(insets)
+    }
+
+    private fun getBottomNavigationOffset(): Int {
+        if (navBarInsetBottom > 0) return navBarInsetBottom
+        val id = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else 0
     }
 }

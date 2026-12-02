@@ -60,15 +60,11 @@ class KieboardService : InputMethodService(), KieboardView.OnKeyboardActionListe
     }
 
     private fun updateNavigationBarColor() {
-        val view = keyboardView ?: return
         val window = window?.window ?: return
-
-        val hasCustomBg = view.hasCustomBackground()
-        val bgColor = if (hasCustomBg) Color.TRANSPARENT else view.getBackgroundColorValue()
 
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         @Suppress("DEPRECATION")
-        window.navigationBarColor = bgColor
+        window.navigationBarColor = Color.TRANSPARENT
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
@@ -76,13 +72,9 @@ class KieboardService : InputMethodService(), KieboardView.OnKeyboardActionListe
 
         val decorView = window.decorView
         @Suppress("DEPRECATION")
-        var flags = decorView.systemUiVisibility
-        @Suppress("DEPRECATION")
-        flags = if (hasCustomBg) {
-            flags or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-        } else {
-            flags and View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION.inv()
-        }
+        var flags = decorView.systemUiVisibility or
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
