@@ -73,18 +73,9 @@
                 android:resource="@xml/method" />
         </service>
         <activity
-            android:name="id.thre.kieboard.KieboardActivity"
-            android:icon="@mipmap/ic_kieboard_launcher"
-            android:label="Kieboard Settings"
-            android:exported="true" >
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-            </intent-filter>
-        </activity>
-        <activity
             android:name="id.thre.kieboard.Kieboard"
             android:icon="@mipmap/ic_kieboard_launcher"
-            android:label="Kieboard Settings Old"
+            android:label="Kieboard Settings"
             android:exported="true" >
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
