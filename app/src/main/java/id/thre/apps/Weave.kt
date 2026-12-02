@@ -223,6 +223,7 @@ fun WeaveScreen(
                     pillBorder = cardBorder,
                     onBack = onBack ?: {
                         context.findWeaveActivity()?.finish()
+                        Unit
                     }
                 )
             }
