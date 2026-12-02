@@ -57,6 +57,26 @@
                 <action android:name="android.intent.action.MAIN" />
             </intent-filter>
         </activity>
+        <service
+            android:name="id.thre.kieboard.KieboardService"
+            android:label="Kieboard"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/method" />
+        </service>
+        <activity
+            android:name="id.thre.kieboard.KieboardActivity"
+            android:label="Kieboard Settings"
+            android:exported="true" />
+        <activity
+            android:name="id.thre.kieboard.ImageCropActivity"
+            android:label="Crop Keyboard Background"
+            android:exported="false" />
     </application>
 
 </manifest>
