@@ -103,7 +103,7 @@ class ImageCropActivity : ComponentActivity() {
         val sourceUri = resolveSourceUri(intent)
 
         if (!isWallpaperSource && sourceUri == null) {
-            Toast.makeText(this, "Gambar tidak valid atau tidak ditemukan", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Invalid or missing image", Toast.LENGTH_SHORT).show()
             setResult(Activity.RESULT_CANCELED)
             finish()
             return
@@ -221,7 +221,7 @@ private fun ImageCropScreen(
         loadedBitmap = bmp
         isLoading = false
         if (bmp == null) {
-            Toast.makeText(context, "Gagal memuat gambar", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Failed to load image", Toast.LENGTH_SHORT).show()
             onCancel()
         }
     }
@@ -263,8 +263,8 @@ private fun ImageCropScreen(
         containerColor = Color(0xFF0C0E12),
         topBar = {
             NextSimpleTopBar(
-                title = "Crop Wallpaper Keyboard",
-                subtitle = String.format(Locale.US, "Rasio %.2f : 1", targetAspectRatio),
+                title = "Crop Keyboard Wallpaper",
+                subtitle = String.format(Locale.US, "Ratio %.2f : 1", targetAspectRatio),
                 pillBorder = cardBorder,
                 onBack = onCancel
             )
@@ -305,11 +305,11 @@ private fun ImageCropScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Batal",
+                        contentDescription = "Cancel",
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("Batal")
+                    Text("Cancel")
                 }
 
                 Button(
@@ -335,7 +335,7 @@ private fun ImageCropScreen(
                             } else {
                                 Toast.makeText(
                                     context,
-                                    "Gagal menyimpan hasil crop",
+                                    "Failed to save cropped image",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -353,11 +353,11 @@ private fun ImageCropScreen(
                     } else {
                         Icon(
                             imageVector = Icons.Filled.Check,
-                            contentDescription = "Simpan",
+                            contentDescription = "Save",
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("Terapkan", fontWeight = FontWeight.Bold)
+                        Text("Apply", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -439,7 +439,7 @@ private fun ImageCropScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Cubit untuk zoom • Geser untuk atur posisi",
+                        text = "Pinch to zoom • Drag to adjust position",
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White.copy(alpha = 0.85f)
                     )

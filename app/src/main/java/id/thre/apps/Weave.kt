@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Verified
@@ -84,9 +85,10 @@ import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
 
 private enum class WeaveGuideTab(val label: String) {
-    OVERVIEW("Tentang & Info"),
-    NTERM("Panduan N-Term"),
-    BACKUP("Panduan Back-UP")
+    OVERVIEW("About & Info"),
+    NTERM("N-Term Guide"),
+    BACKUP("Back-UP Guide"),
+    KIEBOARD("Kieboard Guide")
 }
 
 private data class WeaveInstructionStep(
@@ -97,7 +99,7 @@ private data class WeaveInstructionStep(
 )
 
 /**
- * Standalone Activity untuk membuka Weave secara langsung bila dipanggil via Intent/Manifest.
+ * Standalone Activity to launch Weave directly when invoked via Intent or Manifest.
  */
 class WeaveActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,14 +119,15 @@ class WeaveActivity : ComponentActivity() {
 }
 
 /**
- * Composable utama Weave yang mengikuti pola layar NextTerm (`EnjoyTheme` + `NextBackgroundBox` + `NextCard`).
+ * Main Weave composable following the NextTerm screen pattern (`EnjoyTheme` + `NextBackgroundBox` + `NextCard`).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeaveScreen(
     onBack: (() -> Unit)? = null,
     onOpenTerminal: (() -> Unit)? = null,
-    onOpenBackup: (() -> Unit)? = null
+    onOpenBackup: (() -> Unit)? = null,
+    onOpenKieboard: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val cardBorder = rememberNextBorder()
@@ -149,10 +152,10 @@ fun WeaveScreen(
 
     val nTermFeatures = remember {
         listOf(
-            "Multi-Session Shell: Hingga 3 tab sesi terminal (su / sh) dengan riwayat perintah (hstr) yang bisa disimpan dan dimuat ulang.",
-            "Integrated Split File Manager: Mode Term Only, Dual Panel (Kiri-Kanan / Atas-Bawah), dan FM Fullscreen (create, rename, delete, chmod, hide/show).",
-            "Universal APK / Split / OBB Installer (apk): Instalasi .apk, .apks, .apkm, .xapk, batch folder, dan penempatan otomatis OBB.",
-            "Direct Partition Image Flasher & Root Text Editor: Flash file .img ke partisi boot/recovery (dengan deteksi slot A/B & backup) serta edit file via root."
+            "Multi-Session Shell: Up to 3 terminal session tabs (su / sh) with command history (hstr) that can be saved and reloaded.",
+            "Integrated Split File Manager: Term Only, Dual Panel (Left-Right / Top-Bottom), and Fullscreen FM modes (create, rename, delete, chmod, hide/show).",
+            "Universal APK / Split / OBB Installer (apk): Install .apk, .apks, .apkm, .xapk, batch folders, and automatic OBB placement.",
+            "Direct Partition Image Flasher & Root Text Editor: Flash .img files to boot/recovery partitions (with A/B slot detection & backup) and edit system files via root."
         )
     }
 
@@ -160,25 +163,25 @@ fun WeaveScreen(
         listOf(
             WeaveInstructionStep(
                 stepNumber = 1,
-                title = "Buka Sesi Terminal & Akses Root",
-                description = "Masuk ke menu N-Term, buat tab baru jika dibutuhkan (maksimal 3 tab), lalu jalankan shell root (su) bila ingin mengakses direktori sistem atau utilitas root.",
+                title = "Open Terminal Session & Grant Root Access",
+                description = "Enter the N-Term screen, open a new tab if needed (up to 3 tabs), and run the root shell (su) to access system directories or root utilities.",
                 commandHint = "su"
             ),
             WeaveInstructionStep(
                 stepNumber = 2,
-                title = "Gunakan Split File Manager",
-                description = "Aktifkan mode Split atau Fullscreen File Manager untuk menavigasi folder, mengatur permission (chmod), mengekstrak arsip .zip, atau membuka berkas teks ke editor root."
+                title = "Use the Split File Manager",
+                description = "Switch to Split or Fullscreen File Manager mode to browse directories, adjust permissions (chmod), extract .zip archives, or open text files in the root editor."
             ),
             WeaveInstructionStep(
                 stepNumber = 3,
-                title = "Instalasi APK / Split / OBB via CLI",
-                description = "Gunakan perintah apk di terminal untuk menginstal paket tunggal, bundle split/XAPK/APKM, atau batch satu direktori beserta OBB.",
+                title = "Install APK / Split / OBB via CLI",
+                description = "Use the apk command in the terminal to install standalone packages, split bundles (XAPK/APKM/APKS), or batch-install a directory along with OBB files.",
                 commandHint = "apk --help"
             ),
             WeaveInstructionStep(
                 stepNumber = 4,
-                title = "Kelola Riwayat Perintah (hstr)",
-                description = "Akses riwayat perintah yang tersimpan dan muat ulang skrip/perintah yang sering dipakai agar alur kerja lebih cepat."
+                title = "Manage Command History (hstr)",
+                description = "Open your saved command history to quickly reload frequently used commands and shell scripts."
             )
         )
     }
@@ -187,24 +190,60 @@ fun WeaveScreen(
         listOf(
             WeaveInstructionStep(
                 stepNumber = 1,
-                title = "Buka Modul BackUP & Berikan Izin Root",
-                description = "Buka layar BackUP dari beranda NextTerm. Pastikan perangkat memiliki akses root (su) dan penyimpanan internal dapat diakses.",
+                title = "Open BackUP Module & Grant Root Permission",
+                description = "Open the BackUP screen from the NextTerm home hub. Make sure your device has root access (su) and internal storage is accessible.",
                 commandHint = "/sdcard/NextTerm/Back-UP/"
             ),
             WeaveInstructionStep(
                 stepNumber = 2,
-                title = "Pilih Aplikasi Target & Lakukan Backup",
-                description = "Cari aplikasi pada daftar aplikasi terpasang, buka menu opsi pada item aplikasi, lalu pilih komponen yang ingin dicadangkan (APK, data, media, atau OBB)."
+                title = "Select Target App & Create a Backup",
+                description = "Search for an app in the installed apps list, open the item options menu, and select the components to back up (APK, data, media, or OBB)."
             ),
             WeaveInstructionStep(
                 stepNumber = 3,
-                title = "Restore atau Kelola Arsip Cadangan",
-                description = "Beralih ke tab/daftar arsip cadangan untuk memeriksa riwayat timestamp & versi, melakukan restore aplikasi, atau menghapus arsip lama."
+                title = "Restore or Manage Backup Archives",
+                description = "Switch to the backup archives tab to inspect timestamps and app versions, restore applications, or clean up older archives."
             ),
             WeaveInstructionStep(
                 stepNumber = 4,
-                title = "Pantau Status Freeze / Arsip",
-                description = "Perhatikan status aplikasi pada daftar (termasuk aplikasi yang ditandai freeze/arsip) sebelum melakukan pemulihan agar tidak terjadi konflik versi."
+                title = "Check Freeze / Archive Status",
+                description = "Review app states in the list (including frozen or archived apps) before restoring to prevent version mismatches."
+            )
+        )
+    }
+
+    val kieboardFeatures = remember {
+        listOf(
+            "Lightweight AOSP-Style IME (id.thre.kieboard): Fast, responsive keyboard engineered specifically for terminal workflows and everyday typing.",
+            "Terminal Extra Keys with LED Toggles: Two dedicated rows (Esc, Ctrl, Alt, Shift, Tab, Del, Home, End, PgUp, PgDn, and Arrow keys) with active mint LED indicators on modifier keys.",
+            "Spacebar Trackpad & Quick Gestures: Slide across the spacebar to move the cursor precisely, long-press Enter to toggle Extra Keys, and long-press comma (,) for instant settings.",
+            "EnjoyTheme & Custom Wallpaper Support: Syncs with Dynamic Monet, AMOLED dark mode, Enjoy borders, custom key radii, custom number rows, and cropped background wallpapers."
+        )
+    }
+
+    val kieboardSteps = remember {
+        listOf(
+            WeaveInstructionStep(
+                stepNumber = 1,
+                title = "Enable & Select Kieboard in Android Settings",
+                description = "Open Kieboard Settings, enable Kieboard under System → Languages & Input → On-screen Keyboard, then switch your active input method to Kieboard.",
+                commandHint = "Settings → System → Keyboard → Kieboard"
+            ),
+            WeaveInstructionStep(
+                stepNumber = 2,
+                title = "Toggle Terminal Extra Keys On the Fly",
+                description = "Enable Extra Keys in Kieboard Settings or long-press the Enter key anytime to show or hide the 2-row terminal shortcut bar (Ctrl, Alt, Shift, Esc, Tab, Arrows)."
+            ),
+            WeaveInstructionStep(
+                stepNumber = 3,
+                title = "Use Modifier Toggles, Popups & Spacebar Trackpad",
+                description = "Tap Ctrl, Alt, or Shift on the extra row to latch modifiers (indicated by a glowing green LED) for shortcuts like Ctrl+C or Ctrl+Z. Slide on the spacebar to move the cursor, or long-press '.' and symbols for quick character popups.",
+                commandHint = "Ctrl + C  •  Ctrl + D  •  Ctrl + Z"
+            ),
+            WeaveInstructionStep(
+                stepNumber = 4,
+                title = "Customize Theme, Layout & Wallpaper",
+                description = "Long-press the comma (,) key to open Kieboard Settings directly and customize key borders (Enjoy / Kieboard), custom number rows, keyboard height, or cropped wallpapers."
             )
         )
     }
@@ -258,26 +297,26 @@ fun WeaveScreen(
                     WeaveGuideTab.OVERVIEW -> {
                         item {
                             WeaveSectionCard(
-                                title = "Tentang Aplikasi",
+                                title = "About the Application",
                                 icon = Icons.Filled.Info,
                                 iconTint = ThreAccentBlue,
                                 cardBorder = cardBorder,
                                 contentTint = contentTint
                             ) {
                                 Text(
-                                    text = "Weave adalah pusat informasi, dokumentasi, dan panduan penggunaan di dalam ekosistem NextTerm. Dirancang agar pengguna dapat memahami fitur utama, alur kerja terminal root, serta manajemen backup/restore tanpa harus keluar dari antarmuka tema Enjoy.",
+                                    text = "Weave is the central documentation, information, and usage guide hub inside the NextTerm ecosystem. It helps you explore core features, root terminal workflows, app backup/restore management, and Kieboard shortcuts without leaving the EnjoyTheme interface.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = subTint
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 WeaveInfoRow(
-                                    label = "Nama Aplikasi",
+                                    label = "Application Name",
                                     value = "NextTerm — Weave",
                                     contentTint = contentTint,
                                     subTint = subTint
                                 )
                                 WeaveInfoRow(
-                                    label = "Versi App",
+                                    label = "App Version",
                                     value = versionLabel,
                                     contentTint = contentTint,
                                     subTint = subTint
@@ -288,26 +327,32 @@ fun WeaveScreen(
                                     contentTint = contentTint,
                                     subTint = subTint
                                 )
+                                WeaveInfoRow(
+                                    label = "Ecosystem Modules",
+                                    value = "N-Term • BackUP • Kieboard",
+                                    contentTint = contentTint,
+                                    subTint = subTint
+                                )
                             }
                         }
 
                         item {
                             WeaveSectionCard(
-                                title = "Pengembang & Lisensi",
+                                title = "Developer & License",
                                 icon = Icons.Filled.Groups,
                                 iconTint = ThreAccentMint,
                                 cardBorder = cardBorder,
                                 contentTint = contentTint
                             ) {
                                 Text(
-                                    text = "Dikembangkan oleh ThRE Team sebagai bagian dari proyek utilitas sistem Android NextTerm.",
+                                    text = "Developed by ThRE Team as part of the NextTerm Android system utility suite.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = contentTint,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = "Copyright © 2026 ThRE Team. Seluruh komponen antarmuka pada layar ini mengikuti konfigurasi visual EnjoyTheme (mendukung mode gelap, AMOLED, border dinamis, dan latar belakang kustom).",
+                                    text = "Copyright © 2026 ThRE Team. All interface components on this screen adapt dynamically to EnjoyTheme visual settings (including Dark Mode, AMOLED Black, dynamic borders, and custom wallpapers).",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = subTint
                                 )
@@ -321,8 +366,10 @@ fun WeaveScreen(
                                 subTint = subTint,
                                 onOpenTerminal = onOpenTerminal,
                                 onOpenBackup = onOpenBackup,
+                                onOpenKieboard = onOpenKieboard,
                                 onJumpToNTermGuide = { selectedTab = WeaveGuideTab.NTERM },
-                                onJumpToBackupGuide = { selectedTab = WeaveGuideTab.BACKUP }
+                                onJumpToBackupGuide = { selectedTab = WeaveGuideTab.BACKUP },
+                                onJumpToKieboardGuide = { selectedTab = WeaveGuideTab.KIEBOARD }
                             )
                         }
                     }
@@ -330,7 +377,7 @@ fun WeaveScreen(
                     WeaveGuideTab.NTERM -> {
                         item {
                             WeaveSectionCard(
-                                title = "Detail Fitur N-Term",
+                                title = "N-Term Feature Overview",
                                 icon = Icons.Filled.Terminal,
                                 iconTint = ThreAccentBlue,
                                 cardBorder = cardBorder,
@@ -363,15 +410,15 @@ fun WeaveScreen(
 
                         item {
                             WeaveGuideStepsCard(
-                                title = "Cara Menggunakan N-Term",
-                                subtitle = "Langkah praktis menjalankan shell, split file manager, dan utilitas CLI",
+                                title = "How to Use N-Term",
+                                subtitle = "Step-by-step workflow for shell sessions, split file manager, and CLI tools",
                                 icon = Icons.Filled.MenuBook,
                                 iconTint = ThreAccentBlue,
                                 steps = nTermSteps,
                                 cardBorder = cardBorder,
                                 contentTint = contentTint,
                                 subTint = subTint,
-                                actionLabel = if (onOpenTerminal != null) "Buka N-Term" else null,
+                                actionLabel = if (onOpenTerminal != null) "Open N-Term" else null,
                                 onActionClick = onOpenTerminal
                             )
                         }
@@ -380,20 +427,20 @@ fun WeaveScreen(
                     WeaveGuideTab.BACKUP -> {
                         item {
                             WeaveSectionCard(
-                                title = "Detail Modul BackUP",
+                                title = "BackUP Module Overview",
                                 icon = Icons.Filled.Archive,
                                 iconTint = ThreAccentOrange,
                                 cardBorder = cardBorder,
                                 contentTint = contentTint
                             ) {
                                 Text(
-                                    text = "BackUP (NextBackup) membantu mencadangkan dan memulihkan aplikasi beserta komponen pendukungnya ke direktori /sdcard/NextTerm/Back-UP/.",
+                                    text = "BackUP (NextBackup) lets you back up and restore installed applications along with their associated components to /sdcard/NextTerm/Back-UP/.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = subTint
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "Pastikan hak akses root (su) diberikan saat melakukan pencadangan maupun pemulihan data aplikasi agar proses berjalan tanpa hambatan perizinan sistem.",
+                                    text = "Ensure root access (su) is granted when backing up or restoring application data so operations complete without system permission restrictions.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = contentTint
                                 )
@@ -402,16 +449,66 @@ fun WeaveScreen(
 
                         item {
                             WeaveGuideStepsCard(
-                                title = "Cara Menggunakan BackUP",
-                                subtitle = "Alur pencadangan, pemulihan, dan pengelolaan arsip aplikasi",
+                                title = "How to Use BackUP",
+                                subtitle = "Workflow for backing up, restoring, and managing app archives",
                                 icon = Icons.Filled.MenuBook,
                                 iconTint = ThreAccentOrange,
                                 steps = backupSteps,
                                 cardBorder = cardBorder,
                                 contentTint = contentTint,
                                 subTint = subTint,
-                                actionLabel = if (onOpenBackup != null) "Buka BackUP" else null,
+                                actionLabel = if (onOpenBackup != null) "Open BackUP" else null,
                                 onActionClick = onOpenBackup
+                            )
+                        }
+                    }
+
+                    WeaveGuideTab.KIEBOARD -> {
+                        item {
+                            WeaveSectionCard(
+                                title = "Kieboard Feature Overview",
+                                icon = Icons.Filled.Keyboard,
+                                iconTint = ThreAccentMint,
+                                cardBorder = cardBorder,
+                                contentTint = contentTint
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    kieboardFeatures.forEach { feature ->
+                                        Row(
+                                            verticalAlignment = Alignment.Top,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Verified,
+                                                contentDescription = null,
+                                                tint = ThreAccentMint,
+                                                modifier = Modifier
+                                                    .padding(top = 2.dp)
+                                                    .size(16.dp)
+                                            )
+                                            Text(
+                                                text = feature,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = subTint
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
+                            WeaveGuideStepsCard(
+                                title = "How to Use Kieboard",
+                                subtitle = "Setup, terminal extra keys, spacebar trackpad, and visual customization",
+                                icon = Icons.Filled.MenuBook,
+                                iconTint = ThreAccentMint,
+                                steps = kieboardSteps,
+                                cardBorder = cardBorder,
+                                contentTint = contentTint,
+                                subTint = subTint,
+                                actionLabel = if (onOpenKieboard != null) "Open Kieboard Settings" else null,
+                                onActionClick = onOpenKieboard
                             )
                         }
                     }
@@ -752,8 +849,10 @@ private fun WeaveQuickActionsCard(
     subTint: Color,
     onOpenTerminal: (() -> Unit)?,
     onOpenBackup: (() -> Unit)?,
+    onOpenKieboard: (() -> Unit)?,
     onJumpToNTermGuide: () -> Unit,
-    onJumpToBackupGuide: () -> Unit
+    onJumpToBackupGuide: () -> Unit,
+    onJumpToKieboardGuide: () -> Unit
 ) {
     NextCard(
         cornerRadius = 20.dp,
@@ -767,67 +866,94 @@ private fun WeaveQuickActionsCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Instruksi Modul Utama",
+                text = "Module Guides & Quick Actions",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = contentTint
             )
             Text(
-                text = "Buka panduan langkah demi langkah atau langsung masuk ke modul N-Term dan BackUP.",
+                text = "Jump straight into step-by-step guides or launch N-Term, BackUP, and Kieboard.",
                 style = MaterialTheme.typography.bodySmall,
                 color = subTint
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
                     onClick = onJumpToNTermGuide,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Terminal,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Cara N-Term", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(4.dp))
+                    Text("N-Term", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 OutlinedButton(
                     onClick = onJumpToBackupGuide,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Archive,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Cara BackUP", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(4.dp))
+                    Text("BackUP", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+
+                OutlinedButton(
+                    onClick = onJumpToKieboardGuide,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Keyboard,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Kieboard", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
-            if (onOpenTerminal != null || onOpenBackup != null) {
+            if (onOpenTerminal != null || onOpenBackup != null || onOpenKieboard != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (onOpenTerminal != null) {
                         Button(
                             onClick = onOpenTerminal,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                         ) {
-                            Text("Buka N-Term", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Open N-Term", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     if (onOpenBackup != null) {
                         Button(
                             onClick = onOpenBackup,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                         ) {
-                            Text("Buka BackUP", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Open BackUP", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (onOpenKieboard != null) {
+                        Button(
+                            onClick = onOpenKieboard,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Text("Open Kieboard", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
