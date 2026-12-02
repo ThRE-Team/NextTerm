@@ -1,5 +1,5 @@
 /*
- * NextTerm - Standalone Terminal Activity
+ * N-Term - Standalone Terminal Activity
  * Copyright (C) 2026 ThRE Team
  */
 
