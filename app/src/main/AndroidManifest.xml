@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
     <application
         android:allowBackup="true"
@@ -15,7 +16,9 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity
+            android:label="Test"
             android:name=".Activity"
+            android:icon="@mipmap/ic_thre_launcher"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -48,7 +51,7 @@
         </activity>
         <activity
             android:name="id.thre.apps.WeaveActivity"
-            android:icon="@mipmap/ic_fm_launcher"
+            android:icon="@mipmap/ic_weave_launcher"
             android:label="About"
             android:exported="true"
             android:launchMode="singleTask"
@@ -71,10 +74,25 @@
         </service>
         <activity
             android:name="id.thre.kieboard.KieboardActivity"
+            android:icon="@mipmap/ic_kieboard_launcher"
             android:label="Kieboard Settings"
-            android:exported="true" />
+            android:exported="true" >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="id.thre.kieboard.Kieboard"
+            android:icon="@mipmap/ic_kieboard_launcher"
+            android:label="Kieboard Settings Old"
+            android:exported="true" >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+            </intent-filter>
+        </activity>
         <activity
             android:name="id.thre.kieboard.ImageCropActivity"
+            android:icon="@mipmap/ic_kieboard_launcher"
             android:label="Crop Keyboard Background"
             android:exported="false" />
     </application>

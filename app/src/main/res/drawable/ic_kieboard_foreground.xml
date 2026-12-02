@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+
+    <!-- Outer Keyboard Frame (KaliLineBlue) -->
+    <path
+        android:fillColor="#FF101318"
+        android:strokeColor="#FF3B82F6"
+        android:strokeWidth="6"
+        android:pathData="M62,58 L178,58 A14,14 0 0,1 192,72 L192,168 A14,14 0 0,1 178,182 L62,182 A14,14 0 0,1 48,168 L48,72 A14,14 0 0,1 62,58 Z" />
+
+    <!-- Row 1: Extra Keys Row (Ctrl / Alt / Shift / Arrows) -->
+    <path
+        android:fillColor="#1F3B82F6"
+        android:strokeColor="#FF6EA8FF"
+        android:strokeWidth="3.5"
+        android:pathData="M64,72 L96,72 A4,4 0 0,1 100,76 L100,90 A4,4 0 0,1 96,94 L64,94 A4,4 0 0,1 60,90 L60,76 A4,4 0 0,1 64,72 Z" />
+    <!-- Active Toggle LED Dot on Modifier Key -->
+    <path
+        android:fillColor="#FF00E676"
+        android:pathData="M93,78 m-2.3,0 a2.3,2.3 0 1,0 4.6,0 a2.3,2.3 0 1,0 -4.6,0" />
+
+    <path
+        android:fillColor="#1F3B82F6"
+        android:strokeColor="#FF6EA8FF"
+        android:strokeWidth="3.5"
+        android:pathData="M110,72 L134,72 A4,4 0 0,1 138,76 L138,90 A4,4 0 0,1 134,94 L110,94 A4,4 0 0,1 106,90 L106,76 A4,4 0 0,1 110,72 Z" />
+
+    <!-- Root '#' Key Accent on Extra Row (KaliRootRed) -->
+    <path
+        android:fillColor="#26F01E1E"
+        android:strokeColor="#FFF01E1E"
+        android:strokeWidth="3.5"
+        android:pathData="M148,72 L176,72 A4,4 0 0,1 180,76 L180,90 A4,4 0 0,1 176,94 L148,94 A4,4 0 0,1 144,90 L144,76 A4,4 0 0,1 148,72 Z" />
+
+    <!-- Row 2: Main Keycaps Grid -->
+    <path
+        android:strokeColor="#FFC8CDD5"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M64,108 L78,108 M92,108 L106,108 M120,108 L134,108 M148,108 L176,108" />
+
+    <!-- Row 3: Home Keycaps Grid -->
+    <path
+        android:strokeColor="#FF6EA8FF"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M68,128 L86,128 M100,128 L114,128 M128,128 L142,128 M156,128 L172,128" />
+
+    <!-- Row 4: Bottom Row + Spacebar Trackpad Pill (TermGeminiMint) -->
+    <path
+        android:strokeColor="#FF6EA8FF"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M64,154 L76,154 M164,154 L176,154" />
+    <path
+        android:fillColor="#244CE0B3"
+        android:strokeColor="#FF4CE0B3"
+        android:strokeWidth="4.5"
+        android:pathData="M90,145 L150,145 A8,8 0 0,1 158,153 L158,155 A8,8 0 0,1 150,163 L90,163 A8,8 0 0,1 82,155 L82,153 A8,8 0 0,1 90,145 Z" />
+</vector>
