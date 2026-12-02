@@ -5,10 +5,12 @@
 package id.thre.kieboard
 
 import android.app.Activity
+import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
@@ -96,8 +98,11 @@ class ImageCropActivity : ComponentActivity() {
         }
         super.onCreate(savedInstanceState)
 
+        val sourceType = intent.getStringExtra(EXTRA_SOURCE_TYPE) ?: KieboardPrefs.BG_CUSTOM
+        val isWallpaperSource = sourceType == KieboardPrefs.BG_WALLPAPER
         val sourceUri = resolveSourceUri(intent)
-        if (sourceUri == null) {
+
+        if (!isWallpaperSource && sourceUri == null) {
             Toast.makeText(this, "Gambar tidak valid atau tidak ditemukan", Toast.LENGTH_SHORT).show()
             setResult(Activity.RESULT_CANCELED)
             finish()
@@ -116,6 +121,7 @@ class ImageCropActivity : ComponentActivity() {
             EnjoyTheme {
                 ImageCropScreen(
                     sourceUri = sourceUri,
+                    sourceType = sourceType,
                     targetAspectRatio = targetAspectRatio,
                     onCancel = {
                         setResult(Activity.RESULT_CANCELED)
@@ -138,6 +144,9 @@ class ImageCropActivity : ComponentActivity() {
     private fun resolveSourceUri(intent: Intent?): Uri? {
         if (intent == null) return null
         intent.data?.let { return it }
+        intent.getStringExtra(EXTRA_IMAGE_URI)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return runCatching { Uri.parse(it) }.getOrNull() }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra(EXTRA_SOURCE_URI, Uri::class.java)
         } else {
@@ -158,6 +167,8 @@ class ImageCropActivity : ComponentActivity() {
         const val EXTRA_SOURCE_URI = "extra_source_uri"
         const val EXTRA_ASPECT_RATIO = "extra_aspect_ratio"
         const val EXTRA_OUTPUT_PATH = "extra_output_path"
+        const val EXTRA_SOURCE_TYPE = "extra_source_type"
+        const val EXTRA_IMAGE_URI = "extra_image_uri"
 
         fun createIntent(
             context: Context,
@@ -178,7 +189,8 @@ class ImageCropActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ImageCropScreen(
-    sourceUri: Uri,
+    sourceUri: Uri?,
+    sourceType: String,
     targetAspectRatio: Float,
     onCancel: () -> Unit,
     onCropSaved: (File) -> Unit
@@ -195,10 +207,16 @@ private fun ImageCropScreen(
     var userScale by remember { mutableFloatStateOf(1f) }
     var userOffset by remember { mutableStateOf(Offset.Zero) }
 
-    LaunchedEffect(sourceUri) {
+    LaunchedEffect(sourceUri, sourceType) {
         isLoading = true
         val bmp = withContext(Dispatchers.IO) {
-            decodeSampledRotatedBitmap(context, sourceUri, maxDimension = 2048)
+            if (sourceType == KieboardPrefs.BG_WALLPAPER) {
+                decodeSystemWallpaperBitmap(context, maxDimension = 2048)
+            } else if (sourceUri != null) {
+                decodeSampledRotatedBitmap(context, sourceUri, maxDimension = 2048)
+            } else {
+                null
+            }
         }
         loadedBitmap = bmp
         isLoading = false
@@ -304,6 +322,7 @@ private fun ImageCropScreen(
                                 performCropAndSave(
                                     context = context,
                                     source = bmp,
+                                    sourceType = sourceType,
                                     cropRect = cropRect,
                                     baseScale = baseScale,
                                     userScale = userScale,
@@ -450,6 +469,29 @@ private fun computeCropRect(canvasSize: IntSize, aspectRatio: Float): Rect {
     return Rect(offset = Offset(left, top), size = Size(rectW, rectH))
 }
 
+@Suppress("MissingPermission")
+private fun decodeSystemWallpaperBitmap(context: Context, maxDimension: Int): Bitmap? {
+    return runCatching {
+        val wm = WallpaperManager.getInstance(context)
+        val drawable = wm.drawable ?: return null
+        val origW = drawable.intrinsicWidth.takeIf { it > 0 } ?: 1080
+        val origH = drawable.intrinsicHeight.takeIf { it > 0 } ?: 2400
+
+        var scale = 1
+        while (origW / scale > maxDimension || origH / scale > maxDimension) {
+            scale *= 2
+        }
+        val w = (origW / scale).coerceAtLeast(1)
+        val h = (origH / scale).coerceAtLeast(1)
+
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = AndroidCanvas(bmp)
+        drawable.setBounds(0, 0, w, h)
+        drawable.draw(canvas)
+        bmp
+    }.getOrNull()
+}
+
 private fun decodeSampledRotatedBitmap(
     context: Context,
     uri: Uri,
@@ -524,6 +566,7 @@ private fun resolveExifRotation(context: Context, uri: Uri): Int {
 private fun performCropAndSave(
     context: Context,
     source: Bitmap,
+    sourceType: String,
     cropRect: Rect,
     baseScale: Float,
     userScale: Float,
@@ -573,7 +616,11 @@ private fun performCropAndSave(
             finalBitmap.recycle()
         }
 
-        prefs.backgroundMode = KieboardPrefs.BG_CUSTOM
+        prefs.backgroundMode = if (sourceType == KieboardPrefs.BG_WALLPAPER) {
+            KieboardPrefs.BG_WALLPAPER
+        } else {
+            KieboardPrefs.BG_CUSTOM
+        }
         outFile
     }.getOrNull()
 }
