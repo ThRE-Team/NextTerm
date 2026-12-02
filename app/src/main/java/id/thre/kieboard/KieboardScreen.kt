@@ -63,6 +63,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -75,7 +76,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -132,39 +132,50 @@ fun KieboardScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // State Pengaturan Tampilan & Border
-    var keyBorderMode by remember { mutableIntStateOf(prefs.getKeyBorderMode()) }
-    var keycapOpacity by remember { mutableFloatStateOf(prefs.getKeycapOpacity()) }
+    // State Key Border & Opasitas
+    var keyBorderMode by remember { mutableStateOf(prefs.keyBorderMode) }
+    var enjoyKeyOpacity by remember { mutableFloatStateOf(prefs.enjoyKeyOpacity) }
 
-    // State Background
-    var bgMode by remember { mutableIntStateOf(prefs.getBgMode()) }
-    var bgColorSolidHex by remember { mutableStateOf(formatColorHex(prefs.getBgSolidColor())) }
-    var bgGradientStartHex by remember { mutableStateOf(formatColorHex(prefs.getBgGradientStart())) }
-    var bgGradientEndHex by remember { mutableStateOf(formatColorHex(prefs.getBgGradientEnd())) }
+    // State Background & Warna
+    var bgMode by remember { mutableStateOf(prefs.backgroundMode) }
+    var customBgColor1 by remember { mutableIntStateOf(prefs.customBgColor1) }
+    var customBgColor2 by remember { mutableIntStateOf(prefs.customBgColor2) }
+    var bgColor1Hex by remember {
+        mutableStateOf(if (prefs.customBgColor1 != 0) formatColorHex(prefs.customBgColor1) else "")
+    }
+    var bgColor2Hex by remember {
+        mutableStateOf(if (prefs.customBgColor2 != 0) formatColorHex(prefs.customBgColor2) else "")
+    }
+    var isBgGradientEnabled by remember { mutableStateOf(prefs.isBgGradientEnabled) }
 
-    // State Font & Dimensi
-    var fontColorHex by remember { mutableStateOf(formatColorHex(prefs.getFontColor())) }
-    var fontHue by remember { mutableFloatStateOf(extractHue(prefs.getFontColor())) }
-    var fontSaturation by remember { mutableFloatStateOf(extractSaturation(prefs.getFontColor())) }
-    var fontValue by remember { mutableFloatStateOf(extractValue(prefs.getFontColor())) }
+    // State Font Color (0 = Default tema sistem)
+    var customFontColor by remember { mutableIntStateOf(prefs.customFontColor) }
+    var fontColorHex by remember {
+        mutableStateOf(if (prefs.customFontColor != 0) formatColorHex(prefs.customFontColor) else "")
+    }
+    val initialFontBase = if (prefs.customFontColor != 0) prefs.customFontColor else AndroidColor.WHITE
+    var fontHue by remember { mutableFloatStateOf(extractHue(initialFontBase)) }
+    var fontSaturation by remember { mutableFloatStateOf(extractSaturation(initialFontBase)) }
+    var fontValue by remember { mutableFloatStateOf(extractValue(initialFontBase)) }
 
-    var topCornerRadiusDp by remember { mutableFloatStateOf(prefs.getTopCornerRadiusDp()) }
-    var keyBorderRadiusDp by remember { mutableFloatStateOf(prefs.getKeyBorderRadiusDp()) }
-    var heightScale by remember { mutableFloatStateOf(prefs.getHeightScale()) }
+    // State Dimensi & Radius
+    var topCornerRadius by remember { mutableIntStateOf(prefs.topCornerRadius) }
+    var keyBorderRadius by remember { mutableIntStateOf(prefs.keyBorderRadius) }
+    var heightScale by remember { mutableIntStateOf(prefs.heightScale) }
 
     // State Tata Letak & Fitur Tombol
-    var showNumberRow by remember { mutableStateOf(prefs.isNumberRowEnabled()) }
-    var customNumberRow by remember { mutableStateOf(prefs.getCustomNumberRow()) }
-    var showExtraKeysRow by remember { mutableStateOf(prefs.isExtraKeysRowEnabled()) }
-    var showLongPressHints by remember { mutableStateOf(prefs.isLongPressHintsEnabled()) }
-    var enableSpaceTrackpad by remember { mutableStateOf(prefs.isSpaceTrackpadEnabled()) }
-    var spacebarCustomText by remember { mutableStateOf(prefs.getSpacebarText()) }
+    var showNumberRow by remember { mutableStateOf(prefs.isNumberRowEnabled) }
+    var overrideNumberRow by remember { mutableStateOf(prefs.isOverrideNumberRowEnabled) }
+    var customNumberRowItems by remember { mutableStateOf(prefs.customNumberRowItems) }
+    var showExtraKeysRow by remember { mutableStateOf(prefs.isExtraKeysEnabled) }
+    var showHints by remember { mutableStateOf(prefs.isShowHintsEnabled) }
+    var enableSpaceTrackpad by remember { mutableStateOf(prefs.isSpaceTrackpadEnabled) }
+    var enableSpaceText by remember { mutableStateOf(prefs.isSpaceTextEnabled) }
+    var spaceText by remember { mutableStateOf(prefs.spaceText) }
 
     // State Umpan Balik
-    var vibrateEnabled by remember { mutableStateOf(prefs.isVibrateEnabled()) }
-    var vibrateDurationMs by remember { mutableFloatStateOf(prefs.getVibrateDurationMs().toFloat()) }
-    var soundEnabled by remember { mutableStateOf(prefs.isSoundEnabled()) }
-    var popupEnabled by remember { mutableStateOf(prefs.isPopupEnabled()) }
+    var vibrateEnabled by remember { mutableStateOf(prefs.isVibrateEnabled) }
+    var popupEnabled by remember { mutableStateOf(prefs.isPopupEnabled) }
 
     // Kolom Uji Coba Ketik Langsung
     var testInputText by remember { mutableStateOf("") }
@@ -174,8 +185,8 @@ fun KieboardScreen(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            bgMode = KieboardPrefs.BG_MODE_CUSTOM_IMAGE
-            prefs.setBgMode(KieboardPrefs.BG_MODE_CUSTOM_IMAGE)
+            bgMode = KieboardPrefs.BG_CUSTOM
+            prefs.backgroundMode = KieboardPrefs.BG_CUSTOM
             Toast.makeText(context, "Wallpaper keyboard diterapkan", Toast.LENGTH_SHORT).show()
         }
     }
@@ -235,7 +246,7 @@ fun KieboardScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isImeSelected) ThreAccentMint else subTint
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -262,7 +273,7 @@ fun KieboardScreen(
                                 Text("2. Pilih IME", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         OutlinedTextField(
                             value = testInputText,
                             onValueChange = { testInputText = it },
@@ -274,7 +285,7 @@ fun KieboardScreen(
                     }
                 }
 
-                // 2. Mode Key Border (3 Pilihan) + Opasitas Keycap Mandiri
+                // 2. Mode Key Border (Disable / Kieboard Border / Enjoy Border + Opacity)
                 item {
                     KieboardSectionCard(
                         title = "Key Border & Opasitas Keycap",
@@ -288,35 +299,35 @@ fun KieboardScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             FilterChip(
-                                selected = keyBorderMode == KieboardPrefs.BORDER_MODE_DISABLE,
+                                selected = keyBorderMode == KieboardPrefs.BORDER_DISABLE,
                                 onClick = {
-                                    keyBorderMode = KieboardPrefs.BORDER_MODE_DISABLE
-                                    prefs.setKeyBorderMode(keyBorderMode)
+                                    keyBorderMode = KieboardPrefs.BORDER_DISABLE
+                                    prefs.keyBorderMode = keyBorderMode
                                 },
                                 label = { Text("Disable") }
                             )
                             FilterChip(
-                                selected = keyBorderMode == KieboardPrefs.BORDER_MODE_KIEBOARD,
+                                selected = keyBorderMode == KieboardPrefs.BORDER_KIEBOARD,
                                 onClick = {
-                                    keyBorderMode = KieboardPrefs.BORDER_MODE_KIEBOARD
-                                    prefs.setKeyBorderMode(keyBorderMode)
+                                    keyBorderMode = KieboardPrefs.BORDER_KIEBOARD
+                                    prefs.keyBorderMode = keyBorderMode
                                 },
                                 label = { Text("Kieboard Border") }
                             )
                             FilterChip(
-                                selected = keyBorderMode == KieboardPrefs.BORDER_MODE_ENJOY,
+                                selected = keyBorderMode == KieboardPrefs.BORDER_ENJOY,
                                 onClick = {
-                                    keyBorderMode = KieboardPrefs.BORDER_MODE_ENJOY
-                                    prefs.setKeyBorderMode(keyBorderMode)
+                                    keyBorderMode = KieboardPrefs.BORDER_ENJOY
+                                    prefs.keyBorderMode = keyBorderMode
                                 },
                                 label = { Text("Enjoy Border") }
                             )
                         }
 
                         val borderDesc = when (keyBorderMode) {
-                            KieboardPrefs.BORDER_MODE_DISABLE ->
+                            KieboardPrefs.BORDER_DISABLE ->
                                 "Keycap polos tanpa latar kotak maupun garis tepi (hanya highlight saat ditekan)."
-                            KieboardPrefs.BORDER_MODE_ENJOY ->
+                            KieboardPrefs.BORDER_ENJOY ->
                                 "Gaya kartu EnjoyTheme (isi memakai surfaceContainer + garis tepi dinamis)."
                             else ->
                                 "Gaya bawaan Kieboard (kotak solid atau outline tipis saat memakai background gambar)."
@@ -327,23 +338,23 @@ fun KieboardScreen(
                             color = subTint
                         )
 
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         KieboardSliderItem(
-                            label = "Opasitas Keycap Mandiri",
-                            valueText = "${(keycapOpacity * 100).roundToInt()}%",
-                            value = keycapOpacity,
+                            label = "Opasitas Isi Keycap",
+                            valueText = "${(enjoyKeyOpacity * 100).roundToInt()}%",
+                            value = enjoyKeyOpacity,
                             valueRange = 0f..1f,
                             contentTint = contentTint,
                             subTint = subTint,
                             onValueChange = {
-                                keycapOpacity = it
-                                prefs.setKeycapOpacity(it)
+                                enjoyKeyOpacity = it
+                                prefs.enjoyKeyOpacity = it
                             }
                         )
                     }
                 }
 
-                // 3. Background Keyboard (Default / Wallpaper / Custom Crop / Solid / Gradient)
+                // 3. Background Keyboard (Default / Wallpaper / Custom Crop + Solid/Gradient)
                 item {
                     KieboardSectionCard(
                         title = "Background Keyboard",
@@ -357,48 +368,32 @@ fun KieboardScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             FilterChip(
-                                selected = bgMode == KieboardPrefs.BG_MODE_DEFAULT,
+                                selected = bgMode == KieboardPrefs.BG_DEFAULT,
                                 onClick = {
-                                    bgMode = KieboardPrefs.BG_MODE_DEFAULT
-                                    prefs.setBgMode(bgMode)
+                                    bgMode = KieboardPrefs.BG_DEFAULT
+                                    prefs.backgroundMode = bgMode
                                 },
-                                label = { Text("Default") }
+                                label = { Text("Default / Warna") }
                             )
                             FilterChip(
-                                selected = bgMode == KieboardPrefs.BG_MODE_SYSTEM_WALLPAPER,
+                                selected = bgMode == KieboardPrefs.BG_WALLPAPER,
                                 onClick = {
-                                    bgMode = KieboardPrefs.BG_MODE_SYSTEM_WALLPAPER
-                                    prefs.setBgMode(bgMode)
+                                    bgMode = KieboardPrefs.BG_WALLPAPER
+                                    prefs.backgroundMode = bgMode
                                 },
-                                label = { Text("Wallpaper") }
+                                label = { Text("Wallpaper Sistem") }
                             )
                             FilterChip(
-                                selected = bgMode == KieboardPrefs.BG_MODE_CUSTOM_IMAGE,
+                                selected = bgMode == KieboardPrefs.BG_CUSTOM,
                                 onClick = {
-                                    bgMode = KieboardPrefs.BG_MODE_CUSTOM_IMAGE
-                                    prefs.setBgMode(bgMode)
+                                    bgMode = KieboardPrefs.BG_CUSTOM
+                                    prefs.backgroundMode = bgMode
                                 },
                                 label = { Text("Custom Crop") }
                             )
-                            FilterChip(
-                                selected = bgMode == KieboardPrefs.BG_MODE_SOLID_COLOR,
-                                onClick = {
-                                    bgMode = KieboardPrefs.BG_MODE_SOLID_COLOR
-                                    prefs.setBgMode(bgMode)
-                                },
-                                label = { Text("Solid") }
-                            )
-                            FilterChip(
-                                selected = bgMode == KieboardPrefs.BG_MODE_GRADIENT_COLOR,
-                                onClick = {
-                                    bgMode = KieboardPrefs.BG_MODE_GRADIENT_COLOR
-                                    prefs.setBgMode(bgMode)
-                                },
-                                label = { Text("Gradient") }
-                            )
                         }
 
-                        if (bgMode == KieboardPrefs.BG_MODE_CUSTOM_IMAGE) {
+                        if (bgMode == KieboardPrefs.BG_CUSTOM) {
                             Spacer(Modifier.height(4.dp))
                             Button(
                                 onClick = {
@@ -418,42 +413,71 @@ fun KieboardScreen(
                             }
                         }
 
-                        if (bgMode == KieboardPrefs.BG_MODE_SOLID_COLOR) {
+                        if (bgMode == KieboardPrefs.BG_DEFAULT) {
                             Spacer(Modifier.height(4.dp))
-                            HexColorInputRow(
-                                label = "Warna Solid (Hex)",
-                                hexValue = bgColorSolidHex,
-                                onHexChange = { raw ->
-                                    bgColorSolidHex = raw
-                                    parseHexColorOrNull(raw)?.let { prefs.setBgSolidColor(it) }
+                            KieboardSwitchRow(
+                                title = "Aktifkan Background Gradient (2 Warna)",
+                                checked = isBgGradientEnabled,
+                                contentTint = contentTint,
+                                onCheckedChange = {
+                                    isBgGradientEnabled = it
+                                    prefs.isBgGradientEnabled = it
                                 }
                             )
-                        }
 
-                        if (bgMode == KieboardPrefs.BG_MODE_GRADIENT_COLOR) {
-                            Spacer(Modifier.height(4.dp))
                             HexColorInputRow(
-                                label = "Gradient Atas (Hex)",
-                                hexValue = bgGradientStartHex,
+                                label = if (isBgGradientEnabled) "Warna Atas (Hex, kosong = Default)" else "Warna Latar Solid (Hex, kosong = Default)",
+                                hexValue = bgColor1Hex,
+                                previewColorInt = customBgColor1,
                                 onHexChange = { raw ->
-                                    bgGradientStartHex = raw
-                                    parseHexColorOrNull(raw)?.let { prefs.setBgGradientStart(it) }
+                                    bgColor1Hex = raw
+                                    if (raw.isBlank()) {
+                                        customBgColor1 = 0
+                                        prefs.customBgColor1 = 0
+                                    } else {
+                                        parseHexColorOrNull(raw)?.let { parsed ->
+                                            customBgColor1 = parsed
+                                            prefs.customBgColor1 = parsed
+                                        }
+                                    }
+                                },
+                                onReset = {
+                                    bgColor1Hex = ""
+                                    customBgColor1 = 0
+                                    prefs.customBgColor1 = 0
                                 }
                             )
-                            Spacer(Modifier.height(6.dp))
-                            HexColorInputRow(
-                                label = "Gradient Bawah (Hex)",
-                                hexValue = bgGradientEndHex,
-                                onHexChange = { raw ->
-                                    bgGradientEndHex = raw
-                                    parseHexColorOrNull(raw)?.let { prefs.setBgGradientEnd(it) }
-                                }
-                            )
+
+                            if (isBgGradientEnabled) {
+                                Spacer(Modifier.height(6.dp))
+                                HexColorInputRow(
+                                    label = "Warna Bawah Gradient (Hex)",
+                                    hexValue = bgColor2Hex,
+                                    previewColorInt = customBgColor2,
+                                    onHexChange = { raw ->
+                                        bgColor2Hex = raw
+                                        if (raw.isBlank()) {
+                                            customBgColor2 = 0
+                                            prefs.customBgColor2 = 0
+                                        } else {
+                                            parseHexColorOrNull(raw)?.let { parsed ->
+                                                customBgColor2 = parsed
+                                                prefs.customBgColor2 = parsed
+                                            }
+                                        }
+                                    },
+                                    onReset = {
+                                        bgColor2Hex = ""
+                                        customBgColor2 = 0
+                                        prefs.customBgColor2 = 0
+                                    }
+                                )
+                            }
                         }
                     }
                 }
 
-                // 4. Warna Font (HSV & Hex)
+                // 4. Warna Font (HSV & Hex, 0 = Default Tema Sistem)
                 item {
                     KieboardSectionCard(
                         title = "Warna Font (HSV & Hex)",
@@ -462,21 +486,43 @@ fun KieboardScreen(
                         cardBorder = cardBorder,
                         contentTint = contentTint
                     ) {
+                        Text(
+                            text = if (customFontColor == 0) {
+                                "Mode saat ini: Default (mengikuti tema terang/gelap sistem)"
+                            } else {
+                                "Mode saat ini: Kustom (${formatColorHex(customFontColor)})"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = subTint
+                        )
+
                         HexColorInputRow(
-                            label = "Font Color Hex",
+                            label = "Font Color Hex (kosong = Default)",
                             hexValue = fontColorHex,
+                            previewColorInt = customFontColor,
                             onHexChange = { raw ->
                                 fontColorHex = raw
-                                parseHexColorOrNull(raw)?.let { parsed ->
-                                    prefs.setFontColor(parsed)
-                                    fontHue = extractHue(parsed)
-                                    fontSaturation = extractSaturation(parsed)
-                                    fontValue = extractValue(parsed)
+                                if (raw.isBlank()) {
+                                    customFontColor = 0
+                                    prefs.customFontColor = 0
+                                } else {
+                                    parseHexColorOrNull(raw)?.let { parsed ->
+                                        customFontColor = parsed
+                                        prefs.customFontColor = parsed
+                                        fontHue = extractHue(parsed)
+                                        fontSaturation = extractSaturation(parsed)
+                                        fontValue = extractValue(parsed)
+                                    }
                                 }
+                            },
+                            onReset = {
+                                fontColorHex = ""
+                                customFontColor = 0
+                                prefs.customFontColor = 0
                             }
                         )
 
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         KieboardSliderItem(
                             label = "Hue (H)",
                             valueText = "${fontHue.roundToInt()}°",
@@ -487,8 +533,9 @@ fun KieboardScreen(
                             onValueChange = { h ->
                                 fontHue = h
                                 val colorInt = hsvToColorInt(fontHue, fontSaturation, fontValue)
+                                customFontColor = colorInt
                                 fontColorHex = formatColorHex(colorInt)
-                                prefs.setFontColor(colorInt)
+                                prefs.customFontColor = colorInt
                             }
                         )
                         KieboardSliderItem(
@@ -501,8 +548,9 @@ fun KieboardScreen(
                             onValueChange = { s ->
                                 fontSaturation = s
                                 val colorInt = hsvToColorInt(fontHue, fontSaturation, fontValue)
+                                customFontColor = colorInt
                                 fontColorHex = formatColorHex(colorInt)
-                                prefs.setFontColor(colorInt)
+                                prefs.customFontColor = colorInt
                             }
                         )
                         KieboardSliderItem(
@@ -515,8 +563,9 @@ fun KieboardScreen(
                             onValueChange = { v ->
                                 fontValue = v
                                 val colorInt = hsvToColorInt(fontHue, fontSaturation, fontValue)
+                                customFontColor = colorInt
                                 fontColorHex = formatColorHex(colorInt)
-                                prefs.setFontColor(colorInt)
+                                prefs.customFontColor = colorInt
                             }
                         )
                     }
@@ -533,38 +582,41 @@ fun KieboardScreen(
                     ) {
                         KieboardSliderItem(
                             label = "Top Corner Radius",
-                            valueText = "${topCornerRadiusDp.roundToInt()} dp",
-                            value = topCornerRadiusDp,
-                            valueRange = 0f..32f,
+                            valueText = "$topCornerRadius dp",
+                            value = topCornerRadius.toFloat(),
+                            valueRange = 0f..36f,
                             contentTint = contentTint,
                             subTint = subTint,
                             onValueChange = {
-                                topCornerRadiusDp = it
-                                prefs.setTopCornerRadiusDp(it)
+                                val v = it.roundToInt().coerceIn(0, 36)
+                                topCornerRadius = v
+                                prefs.topCornerRadius = v
                             }
                         )
                         KieboardSliderItem(
                             label = "Key Border Radius",
-                            valueText = "${keyBorderRadiusDp.roundToInt()} dp",
-                            value = keyBorderRadiusDp,
-                            valueRange = 0f..20f,
+                            valueText = "$keyBorderRadius dp",
+                            value = keyBorderRadius.toFloat(),
+                            valueRange = 0f..24f,
                             contentTint = contentTint,
                             subTint = subTint,
                             onValueChange = {
-                                keyBorderRadiusDp = it
-                                prefs.setKeyBorderRadiusDp(it)
+                                val v = it.roundToInt().coerceIn(0, 24)
+                                keyBorderRadius = v
+                                prefs.keyBorderRadius = v
                             }
                         )
                         KieboardSliderItem(
                             label = "Height Scale",
-                            valueText = "${(heightScale * 100).roundToInt()}%",
-                            value = heightScale,
-                            valueRange = 0.75f..1.40f,
+                            valueText = "$heightScale%",
+                            value = heightScale.toFloat(),
+                            valueRange = 70f..130f,
                             contentTint = contentTint,
                             subTint = subTint,
                             onValueChange = {
-                                heightScale = it
-                                prefs.setHeightScale(it)
+                                val v = it.roundToInt().coerceIn(70, 130)
+                                heightScale = v
+                                prefs.heightScale = v
                             }
                         )
                     }
@@ -585,7 +637,7 @@ fun KieboardScreen(
                             contentTint = contentTint,
                             onCheckedChange = {
                                 showExtraKeysRow = it
-                                prefs.setExtraKeysRowEnabled(it)
+                                prefs.isExtraKeysEnabled = it
                             }
                         )
                         KieboardSwitchRow(
@@ -594,29 +646,40 @@ fun KieboardScreen(
                             contentTint = contentTint,
                             onCheckedChange = {
                                 showNumberRow = it
-                                prefs.setNumberRowEnabled(it)
+                                prefs.isNumberRowEnabled = it
                             }
                         )
                         if (showNumberRow) {
-                            OutlinedTextField(
-                                value = customNumberRow,
-                                onValueChange = {
-                                    customNumberRow = it
-                                    prefs.setCustomNumberRow(it)
-                                },
-                                label = { Text("Custom Number Row Override (10 karakter)") },
-                                placeholder = { Text("1234567890") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                            KieboardSwitchRow(
+                                title = "Override Number Row dengan Simbol Kustom",
+                                checked = overrideNumberRow,
+                                contentTint = contentTint,
+                                onCheckedChange = {
+                                    overrideNumberRow = it
+                                    prefs.isOverrideNumberRowEnabled = it
+                                }
                             )
+                            if (overrideNumberRow) {
+                                OutlinedTextField(
+                                    value = customNumberRowItems,
+                                    onValueChange = {
+                                        customNumberRowItems = it
+                                        prefs.customNumberRowItems = it
+                                    },
+                                    label = { Text("Custom Number Row Items (pisahkan koma)") },
+                                    placeholder = { Text(KieboardPrefs.DEFAULT_CUSTOM_NUM_ITEMS) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                         KieboardSwitchRow(
                             title = "Long-press Hints pada Keycap",
-                            checked = showLongPressHints,
+                            checked = showHints,
                             contentTint = contentTint,
                             onCheckedChange = {
-                                showLongPressHints = it
-                                prefs.setLongPressHintsEnabled(it)
+                                showHints = it
+                                prefs.isShowHintsEnabled = it
                             }
                         )
                         KieboardSwitchRow(
@@ -625,24 +688,35 @@ fun KieboardScreen(
                             contentTint = contentTint,
                             onCheckedChange = {
                                 enableSpaceTrackpad = it
-                                prefs.setSpaceTrackpadEnabled(it)
+                                prefs.isSpaceTrackpadEnabled = it
                             }
                         )
-                        OutlinedTextField(
-                            value = spacebarCustomText,
-                            onValueChange = {
-                                spacebarCustomText = it
-                                prefs.setSpacebarText(it)
-                            },
-                            label = { Text("Spacebar Custom Text") },
-                            placeholder = { Text("Kieboard") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                        KieboardSwitchRow(
+                            title = "Tampilkan Teks pada Tombol Spasi",
+                            checked = enableSpaceText,
+                            contentTint = contentTint,
+                            onCheckedChange = {
+                                enableSpaceText = it
+                                prefs.isSpaceTextEnabled = it
+                            }
                         )
+                        if (enableSpaceText) {
+                            OutlinedTextField(
+                                value = spaceText,
+                                onValueChange = {
+                                    spaceText = it
+                                    prefs.spaceText = it
+                                },
+                                label = { Text("Spacebar Custom Text") },
+                                placeholder = { Text(KieboardPrefs.DEFAULT_SPACE_TEXT) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
 
-                // 7. Umpan Balik (Vibrate, Sound, Popup)
+                // 7. Umpan Balik (Vibrate & Popup)
                 item {
                     KieboardSectionCard(
                         title = "Umpan Balik Ketukan",
@@ -657,30 +731,7 @@ fun KieboardScreen(
                             contentTint = contentTint,
                             onCheckedChange = {
                                 vibrateEnabled = it
-                                prefs.setVibrateEnabled(it)
-                            }
-                        )
-                        if (vibrateEnabled) {
-                            KieboardSliderItem(
-                                label = "Durasi Getaran",
-                                valueText = "${vibrateDurationMs.roundToInt()} ms",
-                                value = vibrateDurationMs,
-                                valueRange = 5f..60f,
-                                contentTint = contentTint,
-                                subTint = subTint,
-                                onValueChange = {
-                                    vibrateDurationMs = it
-                                    prefs.setVibrateDurationMs(it.roundToLong())
-                                }
-                            )
-                        }
-                        KieboardSwitchRow(
-                            title = "Suara tombol (Keypress Sound)",
-                            checked = soundEnabled,
-                            contentTint = contentTint,
-                            onCheckedChange = {
-                                soundEnabled = it
-                                prefs.setSoundEnabled(it)
+                                prefs.isVibrateEnabled = it
                             }
                         )
                         KieboardSwitchRow(
@@ -689,7 +740,7 @@ fun KieboardScreen(
                             contentTint = contentTint,
                             onCheckedChange = {
                                 popupEnabled = it
-                                prefs.setPopupEnabled(it)
+                                prefs.isPopupEnabled = it
                             }
                         )
                     }
@@ -840,30 +891,39 @@ private fun KieboardSliderItem(
 private fun HexColorInputRow(
     label: String,
     hexValue: String,
-    onHexChange: (String) -> Unit
+    previewColorInt: Int,
+    onHexChange: (String) -> Unit,
+    onReset: () -> Unit
 ) {
-    val previewColor = remember(hexValue) {
-        parseHexColorOrNull(hexValue)?.let { Color(it) } ?: Color.White
+    val previewColor = remember(hexValue, previewColorInt) {
+        parseHexColorOrNull(hexValue)?.let { Color(it) }
+            ?: if (previewColorInt != 0) Color(previewColorInt) else Color.Transparent
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(34.dp)
                 .clip(CircleShape)
                 .background(previewColor)
-                .border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
         )
         OutlinedTextField(
             value = hexValue,
             onValueChange = onHexChange,
-            label = { Text(label) },
+            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text("#FFFFFF") },
             singleLine = true,
             modifier = Modifier.weight(1f)
         )
+        if (previewColorInt != 0 || hexValue.isNotEmpty()) {
+            TextButton(onClick = onReset) {
+                Text("Reset")
+            }
+        }
     }
 }
 

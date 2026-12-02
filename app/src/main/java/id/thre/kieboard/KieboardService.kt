@@ -7,7 +7,6 @@ package id.thre.kieboard
 import android.content.Context
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
-import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
 import android.os.VibrationEffect
@@ -21,7 +20,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import java.util.Locale
+import kotlin.math.abs
 
 class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListener {
 
@@ -41,12 +40,10 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
     private var currentMode = KieboardView.MODE_QWERTY
 
     private var vibrator: Vibrator? = null
-    private var audioManager: AudioManager? = null
 
     override fun onCreate() {
         super.onCreate()
         prefs = KieboardPrefs(this)
-        audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
             vm?.defaultVibrator
@@ -85,7 +82,6 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
         currentMode = KieboardView.MODE_QWERTY
         qwertyShiftState = SHIFT_OFF
 
-        // Auto-kapitalisasi awal kalimat jika bukan field password / terminal / URI
         if (info != null && shouldAutoCapitalize(info)) {
             qwertyShiftState = SHIFT_ON
         }
@@ -99,7 +95,6 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        // Reset modifier saat keyboard ditutup agar tidak nyangkut di sesi berikutnya
         isExtCtrlOn = false
         isExtAltOn = false
         isExtShiftOn = false
@@ -122,7 +117,7 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
 
     override fun onKey(primaryCode: Int, keyCodes: IntArray?) {
         val ic = currentInputConnection ?: return
-        performKeyFeedback(primaryCode)
+        performKeyFeedback()
 
         when (primaryCode) {
             // --- Baris Ekstra: 2-State Toggle Modifiers (On / Off) ---
@@ -142,69 +137,26 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
             }
 
             // --- Tombol Khusus Baris Ekstra & Navigasi ---
-            KieboardView.CODE_EXT_ESC -> {
-                sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_ESCAPE)
-            }
-
-            KieboardView.CODE_EXT_TAB -> {
-                if (hasAnyModifierActive()) {
-                    sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_TAB)
-                } else {
-                    // Kirim KeyEvent TAB agar didukung terminal & editor, fallback '\t'
-                    sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_TAB)
-                }
-            }
-
-            KieboardView.CODE_EXT_UP -> {
-                sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_DPAD_UP)
-            }
-
-            KieboardView.CODE_EXT_DOWN -> {
-                sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_DPAD_DOWN)
-            }
-
-            KieboardView.CODE_EXT_LEFT -> {
-                sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_DPAD_LEFT)
-            }
-
-            KieboardView.CODE_EXT_RIGHT -> {
-                sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_DPAD_RIGHT)
-            }
-
-            KieboardView.CODE_EXT_HOME -> {
-                sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_MOVE_HOME)
-            }
-
-            KieboardView.CODE_EXT_END -> {
-                sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_MOVE_END)
-            }
-
-            KieboardView.CODE_EXT_PGUP -> {
-                sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_PAGE_UP)
-            }
-
-            KieboardView.CODE_EXT_PGDN -> {
-                sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_PAGE_DOWN)
-            }
-
-            KieboardView.CODE_EXT_DEL -> {
-                sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_FORWARD_DEL)
-            }
+            KieboardView.CODE_EXT_ESC -> sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_ESCAPE)
+            KieboardView.CODE_EXT_TAB -> sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_TAB)
+            KieboardView.CODE_EXT_UP -> sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_DPAD_UP)
+            KieboardView.CODE_EXT_DOWN -> sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_DPAD_DOWN)
+            KieboardView.CODE_EXT_LEFT -> sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_DPAD_LEFT)
+            KieboardView.CODE_EXT_RIGHT -> sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_DPAD_RIGHT)
+            KieboardView.CODE_EXT_HOME -> sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_MOVE_HOME)
+            KieboardView.CODE_EXT_END -> sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_MOVE_END)
+            KieboardView.CODE_EXT_PGUP -> sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_PAGE_UP)
+            KieboardView.CODE_EXT_PGDN -> sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_PAGE_DOWN)
+            KieboardView.CODE_EXT_DEL -> sendHardwareKeyEvent(ic, KeyEvent.KEYCODE_FORWARD_DEL)
 
             // --- Shift Bawah QWERTY (1x One-Shot & 2x Caps Lock) ---
-            KieboardView.CODE_SHIFT -> {
-                handleQwertyShiftTap()
-            }
+            KieboardView.CODE_SHIFT -> handleQwertyShiftTap()
 
             // --- Backspace / Delete ---
-            KieboardView.CODE_DELETE -> {
-                handleBackspace(ic)
-            }
+            KieboardView.CODE_DELETE -> handleBackspace(ic)
 
             // --- Enter / Return ---
-            KieboardView.CODE_ENTER -> {
-                handleEnterKey(ic)
-            }
+            KieboardView.CODE_ENTER -> handleEnterKey(ic)
 
             // --- Pergantian Mode Keyboard ---
             KieboardView.CODE_MODE_SYMBOLS -> {
@@ -228,9 +180,7 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
             }
 
             // --- Pintu Masuk Pengaturan (Long-press Koma) ---
-            KieboardView.CODE_OPEN_SETTINGS -> {
-                openKieboardSettings()
-            }
+            KieboardView.CODE_OPEN_SETTINGS -> openKieboardSettings()
 
             // --- Karakter Biasa & Kombinasi PC-Style ---
             else -> {
@@ -243,7 +193,7 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
 
     override fun onText(text: CharSequence) {
         val ic = currentInputConnection ?: return
-        performKeyFeedback(0)
+        performKeyFeedback()
         ic.commitText(text, 1)
         consumeOneShotQwertyShift()
     }
@@ -252,14 +202,13 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
         val ic = currentInputConnection ?: return
         if (steps == 0) return
         val keyCode = if (steps > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
-        val count = kotlin.math.abs(steps)
-        repeat(count) {
+        repeat(abs(steps)) {
             sendHardwareKeyEvent(ic, keyCode)
         }
     }
 
     override fun onLongPressComma() {
-        performKeyFeedback(KieboardView.CODE_OPEN_SETTINGS)
+        performKeyFeedback()
         openKieboardSettings()
     }
 
@@ -271,12 +220,10 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
         val rawChar = codePoint.toChar()
         val effectiveShift = isEffectiveShiftActive()
 
-        // 1. Jika Ctrl atau Alt sedang aktif -> Mode Kombinasi Tombol PC-Style
         if (isExtCtrlOn || isExtAltOn) {
             val lowerChar = rawChar.lowercaseChar()
             val keyCode = charToAndroidKeyCode(lowerChar)
 
-            // Shortcut clipboard & seleksi standar Android jika hanya Ctrl aktif (tanpa Alt/Shift)
             if (isExtCtrlOn && !isExtAltOn && !effectiveShift) {
                 when (lowerChar) {
                     'c' -> {
@@ -316,17 +263,14 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
                 }
             }
 
-            // Kirim kombinasi umum: Ctrl+Shift+Key, Ctrl+Alt+Key, Alt+Key, Ctrl+Key
             if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
                 sendHardwareKeyEvent(ic, keyCode)
             } else {
-                // Fallback untuk karakter simbol yang tidak punya keycode huruf langsung
                 sendCharViaKeyCharacterMap(ic, rawChar)
             }
             return
         }
 
-        // 2. Pengetikan Karakter Normal (dengan dukungan Shift atas / Shift bawah)
         val outChar = if (effectiveShift && rawChar.isLetter()) {
             rawChar.uppercaseChar()
         } else {
@@ -367,10 +311,6 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
         }
         consumeOneShotQwertyShift()
     }
-
-    // =========================================================================
-    // Pengiriman KeyEvent & MetaState (PC-Style)
-    // =========================================================================
 
     private fun buildCurrentMetaState(): Int {
         var meta = 0
@@ -419,7 +359,6 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
         ic.sendKeyEvent(downEvent)
         ic.sendKeyEvent(upEvent)
 
-        // Hanya reset Shift bawah jika mode 1x one-shot; modifier baris ekstra tetap On
         consumeOneShotQwertyShift()
     }
 
@@ -467,10 +406,6 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
             else -> KeyEvent.KEYCODE_UNKNOWN
         }
     }
-
-    // =========================================================================
-    // Manajemen State Shift, LED Modifier & Umpan Balik
-    // =========================================================================
 
     private fun handleQwertyShiftTap() {
         val now = SystemClock.uptimeMillis()
@@ -533,29 +468,18 @@ class KieboardService : InputMethodService(), KieboardView.OnKieboardActionListe
         return capsMode != 0
     }
 
-    private fun performKeyFeedback(primaryCode: Int) {
-        if (prefs.isVibrateEnabled()) {
-            val durationMs = prefs.getVibrateDurationMs().coerceIn(5L, 80L)
+    private fun performKeyFeedback() {
+        if (prefs.isVibrateEnabled) {
             vibrator?.let { vib ->
                 if (vib.hasVibrator()) {
                     vib.vibrate(
                         VibrationEffect.createOneShot(
-                            durationMs,
+                            18L,
                             VibrationEffect.DEFAULT_AMPLITUDE
                         )
                     )
                 }
             }
-        }
-
-        if (prefs.isSoundEnabled()) {
-            val effect = when (primaryCode) {
-                KieboardView.CODE_DELETE -> AudioManager.FX_KEYPRESS_DELETE
-                KieboardView.CODE_ENTER -> AudioManager.FX_KEYPRESS_RETURN
-                ' '.code -> AudioManager.FX_KEYPRESS_SPACEBAR
-                else -> AudioManager.FX_KEYPRESS_STANDARD
-            }
-            audioManager?.playSoundEffect(effect, -1f)
         }
     }
 

@@ -44,7 +44,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -83,6 +82,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -149,9 +149,8 @@ class ImageCropActivity : ComponentActivity() {
         val dm = context.resources.displayMetrics
         val screenWidthPx = min(dm.widthPixels, dm.heightPixels).toFloat().coerceAtLeast(360f)
         val density = dm.density.coerceAtLeast(1f)
-        val heightScale = prefs.getHeightScale().coerceIn(0.7f, 1.5f)
-        // Estimasi tinggi kanvas KieboardView: ~258dp * heightScale
-        val estimatedKeyboardHeightPx = (258f * density * heightScale).coerceAtLeast(140f)
+        val scaleFactor = (prefs.heightScale / 100f).coerceIn(0.7f, 1.3f)
+        val estimatedKeyboardHeightPx = (258f * density * scaleFactor).coerceAtLeast(140f)
         return (screenWidthPx / estimatedKeyboardHeightPx).coerceIn(1.1f, 3.2f)
     }
 
@@ -209,12 +208,10 @@ private fun ImageCropScreen(
         }
     }
 
-    // Hitung kotak crop di tengah kanvas berdasarkan rasio keyboard
     val cropRect = remember(canvasSize, targetAspectRatio) {
         computeCropRect(canvasSize, targetAspectRatio)
     }
 
-    // Hitung skala dasar agar gambar selalu menutupi seluruh kotak crop (center-crop minimum)
     val baseScale = remember(loadedBitmap, cropRect) {
         val bmp = loadedBitmap
         if (bmp == null || cropRect.width <= 0f || cropRect.height <= 0f) {
@@ -249,7 +246,7 @@ private fun ImageCropScreen(
         topBar = {
             NextSimpleTopBar(
                 title = "Crop Wallpaper Keyboard",
-                subtitle = String.format("Rasio %.2f : 1", targetAspectRatio),
+                subtitle = String.format(Locale.US, "Rasio %.2f : 1", targetAspectRatio),
                 pillBorder = cardBorder,
                 onBack = onCancel
             )
@@ -382,7 +379,6 @@ private fun ImageCropScreen(
                         dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt())
                     )
 
-                    // Overlay gelap di luar area crop keyboard
                     val holePath = Path().apply {
                         addRect(cropRect)
                     }
@@ -390,7 +386,6 @@ private fun ImageCropScreen(
                         drawRect(color = Color.Black.copy(alpha = 0.68f))
                     }
 
-                    // Bingkai utama area crop
                     drawRect(
                         color = Color.White,
                         topLeft = cropRect.topLeft,
@@ -398,7 +393,6 @@ private fun ImageCropScreen(
                         style = Stroke(width = 2.dp.toPx())
                     )
 
-                    // Garis bantu grid 3x3 (Rule of Thirds)
                     val gridColor = Color.White.copy(alpha = 0.32f)
                     val gridStroke = 1.dp.toPx()
                     for (i in 1..2) {
@@ -558,7 +552,6 @@ private fun performCropAndSave(
 
         val cropped = Bitmap.createBitmap(source, srcLeft, srcTop, srcWidth, srcHeight)
 
-        // Batasi resolusi output agar rendering kanvas KieboardView tetap ringan & tajam
         val maxOutputWidth = 1440
         val finalBitmap = if (cropped.width > maxOutputWidth) {
             val ratio = maxOutputWidth.toFloat() / cropped.width.toFloat()
@@ -570,19 +563,17 @@ private fun performCropAndSave(
             cropped
         }
 
-        val outDir = File(context.filesDir, "kieboard").apply { mkdirs() }
-        val outFile = File(outDir, "kieboard_bg_custom.png")
+        val prefs = KieboardPrefs(context)
+        val outFile = prefs.getBackgroundImageFile()
+        outFile.parentFile?.mkdirs()
         FileOutputStream(outFile).use { fos ->
-            finalBitmap.compress(Bitmap.CompressFormat.PNG, 95, fos)
+            finalBitmap.compress(Bitmap.CompressFormat.JPEG, 92, fos)
         }
         if (finalBitmap != source) {
             finalBitmap.recycle()
         }
 
-        // Simpan otomatis path & aktifkan mode background custom di KieboardPrefs
-        val prefs = KieboardPrefs(context)
-        prefs.setCustomBgPath(outFile.absolutePath)
-
+        prefs.backgroundMode = KieboardPrefs.BG_CUSTOM
         outFile
     }.getOrNull()
 }
