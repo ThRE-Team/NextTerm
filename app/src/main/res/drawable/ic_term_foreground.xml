@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+
+    <!-- Dual-Pane Window Frame (Split File Manager & Terminal) -->
+    <path
+        android:fillColor="#FF101318"
+        android:strokeColor="#FF3B82F6"
+        android:strokeWidth="6"
+        android:pathData="M64,54 L176,54 A14,14 0 0,1 190,68 L190,172 A14,14 0 0,1 176,186 L64,186 A14,14 0 0,1 50,172 L50,68 A14,14 0 0,1 64,54 Z" />
+
+    <!-- Header Divider Bar -->
+    <path
+        android:strokeColor="#FF3B82F6"
+        android:strokeWidth="4"
+        android:pathData="M52,82 L188,82" />
+
+    <!-- Window Status Dots -->
+    <path
+        android:fillColor="#FFF01E1E"
+        android:pathData="M68,68 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#FF4CE0B3"
+        android:pathData="M82,68 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+
+    <!-- Vertical Split Divider (Terminal | FM) -->
+    <path
+        android:strokeColor="#4D6EA8FF"
+        android:strokeWidth="3.5"
+        android:pathData="M138,84 L138,184" />
+
+    <!-- Root Prompt Symbol '#' (KaliRootRed) -->
+    <path
+        android:strokeColor="#FFF01E1E"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M84,104 L78,158 M104,104 L98,158 M69,122 L115,122 M66,140 L112,140" />
+
+    <!-- Command Prompt Underscore '_' (TermGeminiMint) -->
+    <path
+        android:strokeColor="#FF4CE0B3"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M108,166 L128,166" />
+
+    <!-- File Manager Pane Lines (Right Split) -->
+    <path
+        android:strokeColor="#FF6EA8FF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M150,108 L176,108" />
+    <path
+        android:strokeColor="#FF4CE0B3"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M150,126 L170,126" />
+    <path
+        android:strokeColor="#FFC8CDD5"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M150,144 L176,144" />
+    <path
+        android:strokeColor="#FF3B82F6"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M150,162 L166,162" />
+</vector>

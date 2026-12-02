@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+
+    <!-- Outer Window Frame (Seragam dengan N-Term) -->
+    <path
+        android:fillColor="#FF101318"
+        android:strokeColor="#FF3B82F6"
+        android:strokeWidth="6"
+        android:pathData="M64,54 L176,54 A14,14 0 0,1 190,68 L190,172 A14,14 0 0,1 176,186 L64,186 A14,14 0 0,1 50,172 L50,68 A14,14 0 0,1 64,54 Z" />
+
+    <!-- Archive Box Lid (Top Bar) -->
+    <path
+        android:fillColor="#1F4CE0B3"
+        android:strokeColor="#FF4CE0B3"
+        android:strokeWidth="5.5"
+        android:strokeLineJoin="round"
+        android:pathData="M74,80 L166,80 A6,6 0 0,1 172,86 L172,98 A6,6 0 0,1 166,104 L74,104 A6,6 0 0,1 68,98 L68,86 A6,6 0 0,1 74,80 Z" />
+
+    <!-- Archive Box Body -->
+    <path
+        android:fillColor="#143B82F6"
+        android:strokeColor="#FF4CE0B3"
+        android:strokeWidth="5.5"
+        android:strokeLineJoin="round"
+        android:pathData="M76,104 L164,104 L164,158 A10,10 0 0,1 154,168 L86,168 A10,10 0 0,1 76,158 Z" />
+
+    <!-- Bidirectional Backup (Up) & Restore (Down) Arrows -->
+    <path
+        android:strokeColor="#FF6EA8FF"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M104,150 L104,120 M94,130 L104,120 L114,130" />
+    <path
+        android:strokeColor="#FF4CE0B3"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M136,120 L136,150 M126,140 L136,150 L146,140" />
+
+    <!-- Root Badge '#' (KaliRootRed) -->
+    <path
+        android:strokeColor="#FFF01E1E"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M148,60 L145,74 M157,60 L154,74 M141,65 L161,65 M140,70 L160,70" />
+</vector>

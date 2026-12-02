@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+
+    <!-- Outer Hex-Shield Frame (KaliLineBlue) -->
+    <path
+        android:fillColor="#FF101318"
+        android:strokeColor="#FF3B82F6"
+        android:strokeWidth="6"
+        android:strokeLineJoin="round"
+        android:pathData="M120,48 L180,82 L180,158 L120,192 L60,158 L60,82 Z" />
+
+    <!-- Inner Split Divider -->
+    <path
+        android:strokeColor="#4D6EA8FF"
+        android:strokeWidth="3.5"
+        android:pathData="M125,72 L125,168" />
+
+    <!-- Left Pane: Root Hash '#' (KaliRootRed) -->
+    <path
+        android:strokeColor="#FFF01E1E"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M88,94 L82,146 M106,94 L100,146 M74,112 L114,112 M72,128 L112,128" />
+
+    <!-- Right Pane: 3 Layered Stack Bars (N-Term 3 Tabs & BackUP Archives) -->
+    <path
+        android:strokeColor="#FF4CE0B3"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M137,98 L164,98" />
+    <path
+        android:strokeColor="#FF6EA8FF"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M137,120 L164,120" />
+    <path
+        android:strokeColor="#FF4CE0B3"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M137,142 L155,142" />
+</vector>
