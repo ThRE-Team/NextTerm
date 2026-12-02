@@ -17,7 +17,6 @@ class KieboardPrefs(context: Context) {
     private val enjoyPrefs: SharedPreferences =
         appContext.getSharedPreferences(ENJOY_PREF_NAME, Context.MODE_PRIVATE)
 
-    // --- Layout & Rows ---
     var isNumberRowEnabled: Boolean
         get() = prefs.getBoolean(KEY_NUMBER_ROW, false)
         set(value) = prefs.edit { putBoolean(KEY_NUMBER_ROW, value) }
@@ -43,7 +42,6 @@ class KieboardPrefs(context: Context) {
         get() = prefs.getInt(KEY_HEIGHT_SCALE, 100).coerceIn(70, 130)
         set(value) = prefs.edit { putInt(KEY_HEIGHT_SCALE, value.coerceIn(70, 130)) }
 
-    // --- Spacebar & Typing Response ---
     var isSpaceTrackpadEnabled: Boolean
         get() = prefs.getBoolean(KEY_SPACE_TRACKPAD, true)
         set(value) = prefs.edit { putBoolean(KEY_SPACE_TRACKPAD, value) }
@@ -64,7 +62,6 @@ class KieboardPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_POPUP, true)
         set(value) = prefs.edit { putBoolean(KEY_POPUP, value) }
 
-    // --- Appearance & Background ---
     var backgroundMode: String
         get() = prefs.getString(KEY_BG_MODE, BG_DEFAULT) ?: BG_DEFAULT
         set(value) = prefs.edit { putString(KEY_BG_MODE, value) }
@@ -73,12 +70,10 @@ class KieboardPrefs(context: Context) {
         return File(appContext.filesDir, "keyboard_bg.jpg")
     }
 
-    // 0 = Default (mengikuti tema terang/gelap sistem)
     var customFontColor: Int
         get() = prefs.getInt(KEY_FONT_COLOR, 0)
         set(value) = prefs.edit { putInt(KEY_FONT_COLOR, value) }
 
-    // 0 = Default (mengikuti tema sistem)
     var customBgColor1: Int
         get() = prefs.getInt(KEY_BG_COLOR_1, 0)
         set(value) = prefs.edit { putInt(KEY_BG_COLOR_1, value) }
@@ -95,12 +90,10 @@ class KieboardPrefs(context: Context) {
         get() = prefs.getInt(KEY_TOP_CORNER_RADIUS, 0).coerceIn(0, 36)
         set(value) = prefs.edit { putInt(KEY_TOP_CORNER_RADIUS, value.coerceIn(0, 36)) }
 
-    // --- Key Borders (Disable / Kieboard Border / Enjoy Border + Opacity) ---
     var keyBorderMode: String
         get() {
             val saved = prefs.getString(KEY_BORDER_MODE, null)
             if (saved != null) return saved
-            // Migrasi otomatis dari pref boolean versi lama jika ada
             return if (prefs.getBoolean(LEGACY_KEY_BORDERS, false)) {
                 BORDER_KIEBOARD
             } else {
@@ -113,16 +106,18 @@ class KieboardPrefs(context: Context) {
         get() = prefs.getInt(KEY_BORDER_RADIUS, 8).coerceIn(0, 24)
         set(value) = prefs.edit { putInt(KEY_BORDER_RADIUS, value.coerceIn(0, 24)) }
 
-    // Opasitas isi dalam keycap khusus mode Enjoy Border (0.0f - 1.0f, default 0.75f)
     var enjoyKeyOpacity: Float
         get() = prefs.getFloat(KEY_ENJOY_KEY_OPACITY, 0.75f).coerceIn(0f, 1f)
         set(value) = prefs.edit { putFloat(KEY_ENJOY_KEY_OPACITY, value.coerceIn(0f, 1f)) }
 
-    // --- Bridge ke konfigurasi global EnjoyTheme ("settings") ---
     fun getEnjoyBorderStyle(): String {
         val homeStyle = enjoyPrefs.getString("home_style", "next_manager") ?: "next_manager"
         if (homeStyle != "next_manager") return "disable"
         return enjoyPrefs.getString("border_style", "default") ?: "default"
+    }
+
+    fun getEnjoyWallpaperOpacity(): Float {
+        return enjoyPrefs.getFloat("wallpaper_opacity", 0.60f).coerceIn(0f, 1f)
     }
 
     fun isEnjoyAmoledEnabled(): Boolean {

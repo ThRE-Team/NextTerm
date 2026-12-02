@@ -28,6 +28,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 class KieboardView(context: Context) : View(context) {
@@ -67,15 +68,17 @@ class KieboardView(context: Context) : View(context) {
     var isExtShiftActive: Boolean = false
         private set
 
-    // Background Bitmap & Clip Path
+    // Background Bitmap, Scrim & Clip Path
     private var customBgBitmap: Bitmap? = null
     private var lastBgModified: Long = -1L
     private val srcBgRect = Rect()
     private val dstBgRect = Rect()
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val scrimPaint = Paint()
     private val bgClipPath = Path()
     private val bgBoundsRect = RectF()
     private val bgTopRadii = FloatArray(8)
+    private var enjoyScrimColor: Int = Color.TRANSPARENT
 
     // Dynamic Monet & EnjoyTheme Colors
     private var colorBg: Int = 0
@@ -237,7 +240,6 @@ class KieboardView(context: Context) : View(context) {
         invalidate()
     }
 
-    // --- Extra Keys Modifier Toggle (On / Off) ---
     fun toggleCtrl() {
         isCtrlActive = !isCtrlActive
         invalidate()
@@ -252,7 +254,6 @@ class KieboardView(context: Context) : View(context) {
         isExtShiftActive = !isExtShiftActive
         if (currentMode == MODE_QWERTY) {
             buildKeys()
-            requestLayout()
         }
         invalidate()
     }
@@ -263,7 +264,6 @@ class KieboardView(context: Context) : View(context) {
         isExtShiftActive = false
         if (currentMode == MODE_QWERTY) {
             buildKeys()
-            requestLayout()
         }
         invalidate()
     }
@@ -345,7 +345,7 @@ class KieboardView(context: Context) : View(context) {
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
+            insets.getInsets(WindowInsets.Type.navigationBars()).bottom
         } else {
             @Suppress("DEPRECATION")
             insets.systemWindowInsetBottom
@@ -359,6 +359,7 @@ class KieboardView(context: Context) : View(context) {
     }
 
     private fun getBottomNavigationOffset(): Int {
+        if (!hasCustomBackground()) return 0
         if (navBarInsetBottom > 0) return navBarInsetBottom
         val id = resources.getIdentifier("navigation_bar_height", "dimen", "android")
         return if (id > 0) resources.getDimensionPixelSize(id) else 0
@@ -400,7 +401,6 @@ class KieboardView(context: Context) : View(context) {
             colorAccentText = getSystemColor("system_neutral1_900", Color.parseColor("#111619"))
             colorPopupBg = getSystemColor("system_neutral1_800", Color.parseColor("#252D31"))
 
-            // Palet EnjoyTheme Dark / AMOLED
             enjoySurfaceContainer = if (isAmoled) {
                 Color.parseColor("#0D0F12")
             } else {
@@ -421,10 +421,25 @@ class KieboardView(context: Context) : View(context) {
             colorAccentText = getSystemColor("system_neutral1_10", Color.WHITE)
             colorPopupBg = getSystemColor("system_neutral1_50", Color.WHITE)
 
-            // Palet EnjoyTheme Light
             enjoySurfaceContainer = getSystemColor("system_neutral1_50", Color.parseColor("#F1F4F9"))
             enjoyDefaultBorderColor = Color.argb(31, 15, 23, 42)
         }
+
+        // Lapisan Scrim / Peredup Wallpaper mengikuti EnjoyTheme (NextBackgroundBox)
+        val wallpaperOpacity = prefs.getEnjoyWallpaperOpacity()
+        val dimAlpha = ((1f - wallpaperOpacity) * 255f).roundToInt().coerceIn(0, 255)
+        val scrimBase = when {
+            isAmoled -> Color.BLACK
+            isDark -> Color.parseColor("#0B1218")
+            else -> Color.WHITE
+        }
+        enjoyScrimColor = Color.argb(
+            dimAlpha,
+            Color.red(scrimBase),
+            Color.green(scrimBase),
+            Color.blue(scrimBase)
+        )
+        scrimPaint.color = enjoyScrimColor
 
         enjoyBorderStyle = prefs.getEnjoyBorderStyle()
         lastEnjoyShaderWidth = -1
@@ -924,36 +939,85 @@ class KieboardView(context: Context) : View(context) {
         else -> false
     }
 
-    // Menggambar keycap dengan gaya NextCard EnjoyTheme (Fill Surface + Opacity + 1dp Border)
+    private fun blendColors(base: Int, overlay: Int, ratio: Float): Int {
+        val r = ratio.coerceIn(0f, 1f)
+        val inv = 1f - r
+        val red = (Color.red(base) * inv + Color.red(overlay) * r).roundToInt()
+        val green = (Color.green(base) * inv + Color.green(overlay) * r).roundToInt()
+        val blue = (Color.blue(base) * inv + Color.blue(overlay) * r).roundToInt()
+        return Color.rgb(red, green, blue)
+    }
+
+    private fun computeCenterCropSrcRect(
+        bmpWidth: Int,
+        bmpHeight: Int,
+        dstWidth: Int,
+        dstHeight: Int,
+        outRect: Rect
+    ) {
+        if (bmpWidth <= 0 || bmpHeight <= 0 || dstWidth <= 0 || dstHeight <= 0) {
+            outRect.set(0, 0, max(1, bmpWidth), max(1, bmpHeight))
+            return
+        }
+
+        val srcAspect = bmpWidth.toFloat() / bmpHeight.toFloat()
+        val dstAspect = dstWidth.toFloat() / dstHeight.toFloat()
+
+        if (srcAspect > dstAspect) {
+            // Gambar lebih lebar dari kanvas -> potong sisi kiri & kanan secara seimbang
+            val cropW = (bmpHeight * dstAspect).roundToInt().coerceIn(1, bmpWidth)
+            val left = (bmpWidth - cropW) / 2
+            outRect.set(left, 0, left + cropW, bmpHeight)
+        } else {
+            // Gambar lebih tinggi dari kanvas -> potong sisi atas & bawah secara seimbang
+            val cropH = (bmpWidth / dstAspect).roundToInt().coerceIn(1, bmpHeight)
+            val top = (bmpHeight - cropH) / 2
+            outRect.set(0, top, bmpWidth, top + cropH)
+        }
+    }
+
     private fun drawEnjoyKeyRect(
         canvas: Canvas,
         rect: RectF,
         radius: Float,
         isPressed: Boolean,
-        density: Float
+        density: Float,
+        isFuncKey: Boolean = false,
+        isAccentHighlighted: Boolean = false
     ) {
         val opacity = prefs.enjoyKeyOpacity
         val baseAlpha = (opacity * 255f).toInt().coerceIn(0, 255)
-        val effectiveAlpha = if (isPressed) {
-            min(255, baseAlpha + 55)
-        } else {
-            baseAlpha
+        val effectiveAlpha = when {
+            isPressed -> min(255, baseAlpha + 55)
+            isAccentHighlighted -> min(255, max(baseAlpha, 145) + 25)
+            isFuncKey -> min(255, baseAlpha + 18)
+            else -> baseAlpha
+        }
+
+        val fillBaseColor = when {
+            isAccentHighlighted -> blendColors(enjoySurfaceContainer, colorAccent, 0.34f)
+            isFuncKey -> blendColors(enjoySurfaceContainer, colorAccent, 0.12f)
+            else -> enjoySurfaceContainer
         }
 
         if (effectiveAlpha > 0) {
             enjoyFillPaint.color = Color.argb(
                 effectiveAlpha,
-                Color.red(enjoySurfaceContainer),
-                Color.green(enjoySurfaceContainer),
-                Color.blue(enjoySurfaceContainer)
+                Color.red(fillBaseColor),
+                Color.green(fillBaseColor),
+                Color.blue(fillBaseColor)
             )
             canvas.drawRoundRect(rect, radius, radius, enjoyFillPaint)
         }
 
         if (enjoyBorderStyle != "disable") {
-            enjoyStrokePaint.strokeWidth = 1.0f * density
-            when (enjoyBorderStyle) {
-                "gradient" -> {
+            enjoyStrokePaint.strokeWidth = if (isAccentHighlighted) 1.25f * density else 1.0f * density
+            when {
+                isAccentHighlighted -> {
+                    enjoyStrokePaint.shader = null
+                    enjoyStrokePaint.color = colorAccent
+                }
+                enjoyBorderStyle == "gradient" -> {
                     if (lastEnjoyShaderWidth != width || enjoyGradientShader == null) {
                         enjoyGradientShader = LinearGradient(
                             0f, 0f, max(1f, width.toFloat()), 0f,
@@ -965,9 +1029,13 @@ class KieboardView(context: Context) : View(context) {
                     }
                     enjoyStrokePaint.shader = enjoyGradientShader
                 }
-                "accent" -> {
+                enjoyBorderStyle == "accent" -> {
                     enjoyStrokePaint.shader = null
                     enjoyStrokePaint.color = colorAccent
+                }
+                isFuncKey -> {
+                    enjoyStrokePaint.shader = null
+                    enjoyStrokePaint.color = blendColors(enjoyDefaultBorderColor, colorAccent, 0.28f)
                 }
                 else -> {
                     enjoyStrokePaint.shader = null
@@ -984,26 +1052,43 @@ class KieboardView(context: Context) : View(context) {
         cy: Float,
         radius: Float,
         isPressed: Boolean,
-        density: Float
+        density: Float,
+        isFuncKey: Boolean = true,
+        isAccentHighlighted: Boolean = false
     ) {
         val opacity = prefs.enjoyKeyOpacity
         val baseAlpha = (opacity * 255f).toInt().coerceIn(0, 255)
-        val effectiveAlpha = if (isPressed) min(255, baseAlpha + 55) else baseAlpha
+        val effectiveAlpha = when {
+            isPressed -> min(255, baseAlpha + 55)
+            isAccentHighlighted -> min(255, max(baseAlpha, 155) + 25)
+            isFuncKey -> min(255, baseAlpha + 18)
+            else -> baseAlpha
+        }
+
+        val fillBaseColor = when {
+            isAccentHighlighted -> blendColors(enjoySurfaceContainer, colorAccent, 0.38f)
+            isFuncKey -> blendColors(enjoySurfaceContainer, colorAccent, 0.14f)
+            else -> enjoySurfaceContainer
+        }
 
         if (effectiveAlpha > 0) {
             enjoyFillPaint.color = Color.argb(
                 effectiveAlpha,
-                Color.red(enjoySurfaceContainer),
-                Color.green(enjoySurfaceContainer),
-                Color.blue(enjoySurfaceContainer)
+                Color.red(fillBaseColor),
+                Color.green(fillBaseColor),
+                Color.blue(fillBaseColor)
             )
             canvas.drawCircle(cx, cy, radius, enjoyFillPaint)
         }
 
         if (enjoyBorderStyle != "disable") {
-            enjoyStrokePaint.strokeWidth = 1.0f * density
-            when (enjoyBorderStyle) {
-                "gradient" -> {
+            enjoyStrokePaint.strokeWidth = if (isAccentHighlighted) 1.25f * density else 1.0f * density
+            when {
+                isAccentHighlighted -> {
+                    enjoyStrokePaint.shader = null
+                    enjoyStrokePaint.color = colorAccent
+                }
+                enjoyBorderStyle == "gradient" -> {
                     if (lastEnjoyShaderWidth != width || enjoyGradientShader == null) {
                         enjoyGradientShader = LinearGradient(
                             0f, 0f, max(1f, width.toFloat()), 0f,
@@ -1015,9 +1100,13 @@ class KieboardView(context: Context) : View(context) {
                     }
                     enjoyStrokePaint.shader = enjoyGradientShader
                 }
-                "accent" -> {
+                enjoyBorderStyle == "accent" -> {
                     enjoyStrokePaint.shader = null
                     enjoyStrokePaint.color = colorAccent
+                }
+                isFuncKey -> {
+                    enjoyStrokePaint.shader = null
+                    enjoyStrokePaint.color = blendColors(enjoyDefaultBorderColor, colorAccent, 0.28f)
                 }
                 else -> {
                     enjoyStrokePaint.shader = null
@@ -1061,9 +1150,15 @@ class KieboardView(context: Context) : View(context) {
 
         val bgBmp = customBgBitmap
         if (hasCustomBg && bgBmp != null) {
-            srcBgRect.set(0, 0, bgBmp.width, bgBmp.height)
+            val activeDstH = max(1, height - topInset)
+            computeCenterCropSrcRect(bgBmp.width, bgBmp.height, width, activeDstH, srcBgRect)
             dstBgRect.set(0, topInset, width, height)
             canvas.drawBitmap(bgBmp, srcBgRect, dstBgRect, bitmapPaint)
+
+            // Lapisan Scrim / Peredup Wallpaper mengikuti pengaturan EnjoyTheme
+            if (Color.alpha(enjoyScrimColor) > 0) {
+                canvas.drawRect(0f, topInset.toFloat(), width.toFloat(), height.toFloat(), scrimPaint)
+            }
         } else if (customBgColor1 != 0) {
             if (isCustomBgGradient && customBgColor2 != 0) {
                 if (lastGradientHeight != height || bgPaint.shader == null) {
@@ -1112,7 +1207,6 @@ class KieboardView(context: Context) : View(context) {
                 val isPressed = k === pressedKey
 
                 if (k.styleType == 4) {
-                    // Extra Keys (Baris terminal & PC)
                     val padX = 2.0f * density
                     val padY = 2.0f * density
                     val keyRect = RectF(
@@ -1127,20 +1221,27 @@ class KieboardView(context: Context) : View(context) {
                     } else {
                         min(6f * density, maxKeyRadius)
                     }
+                    val modActive = isExtraModifierKey(k.code) && isExtraModifierActive(k.code)
 
                     when {
                         isEnjoyBorder -> {
-                            drawEnjoyKeyRect(canvas, keyRect, keyRadius, isPressed, density)
+                            drawEnjoyKeyRect(
+                                canvas = canvas,
+                                rect = keyRect,
+                                radius = keyRadius,
+                                isPressed = isPressed,
+                                density = density,
+                                isFuncKey = true,
+                                isAccentHighlighted = modActive
+                            )
                         }
                         isKieboardBorder -> {
                             if (hasCustomBg) {
-                                if (isPressed) {
-                                    keyBgPaint.color = Color.argb(
-                                        55,
-                                        Color.red(colorText), Color.green(colorText), Color.blue(colorText)
-                                    )
-                                    canvas.drawRoundRect(keyRect, keyRadius, keyRadius, keyBgPaint)
-                                }
+                                keyBgPaint.color = Color.argb(
+                                    if (isPressed) 68 else if (modActive) 45 else 24,
+                                    Color.red(colorAccent), Color.green(colorAccent), Color.blue(colorAccent)
+                                )
+                                canvas.drawRoundRect(keyRect, keyRadius, keyRadius, keyBgPaint)
                                 spaceOutlinePaint.strokeWidth = 1.0f * density
                                 canvas.drawRoundRect(keyRect, keyRadius, keyRadius, spaceOutlinePaint)
                             } else {
@@ -1154,18 +1255,15 @@ class KieboardView(context: Context) : View(context) {
                         }
                     }
 
-                    // Warna label Extra Key selalu dipertahankan standar (tidak berubah saat mode On)
                     val extTextSize = if (k.label.length == 1) 13.5f * density else 12.0f * density
                     textPaint.textSize = extTextSize
-                    textPaint.color = colorText
+                    textPaint.color = if (modActive && !hasCustomFont) colorAccent else colorText
 
                     val fm = textPaint.fontMetrics
                     val textY = keyRect.centerY() - ((fm.ascent + fm.descent) / 2f)
                     canvas.drawText(k.label, keyRect.centerX(), textY, textPaint)
 
-                    // Indikator LED kecil di pojok kanan atas untuk Ctrl, Alt, Shift atas (On/Off)
                     if (isExtraModifierKey(k.code)) {
-                        val modActive = isExtraModifierActive(k.code)
                         val ledRadius = 2.1f * density
                         val ledCx = keyRect.right - (5.2f * density)
                         val ledCy = keyRect.top + (5.2f * density)
@@ -1195,15 +1293,22 @@ class KieboardView(context: Context) : View(context) {
                         val radius = min(k.bounds.width() - (6f * density), targetDiameter) / 2f
 
                         when {
-                            isEnjoyBorder -> drawEnjoyKeyCircle(canvas, cx, cy, radius, isPressed, density)
+                            isEnjoyBorder -> drawEnjoyKeyCircle(
+                                canvas = canvas,
+                                cx = cx,
+                                cy = cy,
+                                radius = radius,
+                                isPressed = isPressed,
+                                density = density,
+                                isFuncKey = true,
+                                isAccentHighlighted = false
+                            )
                             hasCustomBg -> {
-                                if (isPressed) {
-                                    keyBgPaint.color = Color.argb(
-                                        45,
-                                        Color.red(colorText), Color.green(colorText), Color.blue(colorText)
-                                    )
-                                    canvas.drawCircle(cx, cy, radius, keyBgPaint)
-                                }
+                                keyBgPaint.color = Color.argb(
+                                    if (isPressed) 62 else 26,
+                                    Color.red(colorAccent), Color.green(colorAccent), Color.blue(colorAccent)
+                                )
+                                canvas.drawCircle(cx, cy, radius, keyBgPaint)
                                 spaceOutlinePaint.strokeWidth = 1.3f * density
                                 canvas.drawCircle(cx, cy, radius, spaceOutlinePaint)
                             }
@@ -1221,15 +1326,22 @@ class KieboardView(context: Context) : View(context) {
                         val radius = min(k.bounds.width() - (6f * density), targetDiameter) / 2f
 
                         when {
-                            isEnjoyBorder -> drawEnjoyKeyCircle(canvas, cx, cy, radius, isPressed, density)
+                            isEnjoyBorder -> drawEnjoyKeyCircle(
+                                canvas = canvas,
+                                cx = cx,
+                                cy = cy,
+                                radius = radius,
+                                isPressed = isPressed,
+                                density = density,
+                                isFuncKey = true,
+                                isAccentHighlighted = true
+                            )
                             hasCustomBg -> {
-                                if (isPressed) {
-                                    keyBgPaint.color = Color.argb(
-                                        45,
-                                        Color.red(colorText), Color.green(colorText), Color.blue(colorText)
-                                    )
-                                    canvas.drawCircle(cx, cy, radius, keyBgPaint)
-                                }
+                                keyBgPaint.color = Color.argb(
+                                    if (isPressed) 115 else 72,
+                                    Color.red(colorAccent), Color.green(colorAccent), Color.blue(colorAccent)
+                                )
+                                canvas.drawCircle(cx, cy, radius, keyBgPaint)
                                 spaceOutlinePaint.strokeWidth = 1.3f * density
                                 canvas.drawCircle(cx, cy, radius, spaceOutlinePaint)
                             }
@@ -1261,7 +1373,15 @@ class KieboardView(context: Context) : View(context) {
                         }
 
                         when {
-                            isEnjoyBorder -> drawEnjoyKeyRect(canvas, pillRect, radius, isPressed, density)
+                            isEnjoyBorder -> drawEnjoyKeyRect(
+                                canvas = canvas,
+                                rect = pillRect,
+                                radius = radius,
+                                isPressed = isPressed,
+                                density = density,
+                                isFuncKey = false,
+                                isAccentHighlighted = false
+                            )
                             hasCustomBg -> {
                                 if (isPressed) {
                                     keyBgPaint.color = Color.argb(
@@ -1296,24 +1416,33 @@ class KieboardView(context: Context) : View(context) {
                         )
                         val maxKeyRadius = min(keyRect.width(), keyRect.height()) / 2f
                         val keyRadius = min(customKeyRadius, maxKeyRadius)
+                        val isFuncGroup = !k.isCharKey || k.code == ','.code || k.code == '.'.code
+                        val isShiftActive = k.code == CODE_SHIFT && shiftState > 0
 
                         when {
                             isEnjoyBorder -> {
-                                drawEnjoyKeyRect(canvas, keyRect, keyRadius, isPressed, density)
+                                drawEnjoyKeyRect(
+                                    canvas = canvas,
+                                    rect = keyRect,
+                                    radius = keyRadius,
+                                    isPressed = isPressed,
+                                    density = density,
+                                    isFuncKey = isFuncGroup,
+                                    isAccentHighlighted = isShiftActive
+                                )
                             }
                             isKieboardBorder -> {
                                 if (hasCustomBg) {
-                                    if (isPressed) {
+                                    if (isPressed || isFuncGroup) {
                                         keyBgPaint.color = Color.argb(
-                                            45,
-                                            Color.red(colorText), Color.green(colorText), Color.blue(colorText)
+                                            if (isPressed) 58 else if (isShiftActive) 48 else 22,
+                                            Color.red(colorAccent), Color.green(colorAccent), Color.blue(colorAccent)
                                         )
                                         canvas.drawRoundRect(keyRect, keyRadius, keyRadius, keyBgPaint)
                                     }
                                     spaceOutlinePaint.strokeWidth = 1.05f * density
                                     canvas.drawRoundRect(keyRect, keyRadius, keyRadius, spaceOutlinePaint)
                                 } else {
-                                    val isFuncGroup = !k.isCharKey || k.code == ','.code || k.code == '.'.code
                                     keyBgPaint.color = if (isFuncGroup) {
                                         if (isPressed) colorFuncKeyPressed else colorFuncKeyBg
                                     } else {
@@ -1332,23 +1461,29 @@ class KieboardView(context: Context) : View(context) {
 
                 when {
                     k.code == CODE_ENTER -> {
-                        val enterIconColor = if (hasCustomBg || hasCustomBgColor || isEnjoyBorder) {
-                            colorText
-                        } else {
-                            colorAccentText
+                        val enterIconColor = when {
+                            isEnjoyBorder && !hasCustomFont -> colorAccent
+                            hasCustomBg || hasCustomBgColor || isEnjoyBorder -> colorText
+                            else -> colorAccentText
                         }
                         drawEnterIcon(canvas, k.bounds.centerX(), k.bounds.centerY(), density, enterIconColor)
                     }
 
                     k.code == CODE_DELETE -> {
-                        drawBackspaceIcon(canvas, k.bounds.centerX(), k.bounds.centerY(), density, colorText)
+                        val delColor = if ((isEnjoyBorder || hasCustomBg) && !hasCustomFont) {
+                            blendColors(colorText, colorAccent, 0.35f)
+                        } else {
+                            colorText
+                        }
+                        drawBackspaceIcon(canvas, k.bounds.centerX(), k.bounds.centerY(), density, delColor)
                     }
 
                     k.code == CODE_SHIFT -> {
-                        val shiftColor = if (hasCustomFont || hasCustomBg || hasCustomBgColor) {
-                            colorText
-                        } else {
-                            if (shiftState > 0) colorAccent else colorText
+                        val shiftColor = when {
+                            hasCustomFont -> colorText
+                            shiftState > 0 -> colorAccent
+                            isEnjoyBorder || hasCustomBg -> blendColors(colorText, colorAccent, 0.35f)
+                            else -> colorText
                         }
                         drawShiftIcon(canvas, k.bounds.centerX(), k.bounds.centerY(), density, shiftColor, shiftState)
                     }
@@ -1385,7 +1520,11 @@ class KieboardView(context: Context) : View(context) {
                             k.code == CODE_MODE_QWERTY
                         ) {
                             textPaint.textSize = 14f * density
-                            textPaint.color = colorText
+                            textPaint.color = if ((isEnjoyBorder || hasCustomBg) && !hasCustomFont) {
+                                blendColors(colorText, colorAccent, 0.35f)
+                            } else {
+                                colorText
+                            }
                         } else {
                             val baseSize = when {
                                 k.label.length == 2 -> 15.5f * density
@@ -1411,7 +1550,6 @@ class KieboardView(context: Context) : View(context) {
             }
         }
 
-        // Key Press Preview Bubble
         val currentPressed = pressedKey
         if (showKeyPopup && currentPressed != null && currentPressed.isCharKey && currentPressed.styleType != 4 &&
             !isDotPopupActive && !isCommaSettingsActive && !isSymbolPopupActive && !longPressHandled
@@ -1447,7 +1585,6 @@ class KieboardView(context: Context) : View(context) {
             canvas.drawText(currentPressed.label, box.centerX(), textY, textPaint)
         }
 
-        // Symbol Variants Horizontal Popup
         val symChars = activeSymbolPopupChars
         if (isSymbolPopupActive && symChars != null) {
             textPaint.clearShadowLayer()
@@ -1485,7 +1622,6 @@ class KieboardView(context: Context) : View(context) {
             }
         }
 
-        // Settings Gear Popup (Long-press ',')
         if (isCommaSettingsActive) {
             val shadow = RectF(
                 commaPopupBounds.left,
@@ -1501,7 +1637,6 @@ class KieboardView(context: Context) : View(context) {
             drawGearIcon(canvas, commaPopupBounds.centerX(), commaPopupBounds.centerY(), 11f * density)
         }
 
-        // Punctuation Popup (Long-press '.')
         if (isDotPopupActive) {
             textPaint.clearShadowLayer()
             val shadowRect = RectF(
@@ -1805,7 +1940,6 @@ class KieboardView(context: Context) : View(context) {
         const val CODE_CUSTOM_TEXT = -7
         const val CODE_SPACE = 32
 
-        // Extra Keys Codes
         const val CODE_EXT_ESC = -101
         const val CODE_EXT_ALT = -102
         const val CODE_EXT_DEL = -103
@@ -1828,7 +1962,6 @@ class KieboardView(context: Context) : View(context) {
         private const val EXTRA_ROW_HEIGHT_DP = 34f
         private const val EXTRA_ROW_COUNT = 2
 
-        // Warna gradasi Gemini dari EnjoyTheme.kt
         private val COLOR_GEMINI_PURPLE = Color.parseColor("#9B72CB")
         private val COLOR_GEMINI_PINK = Color.parseColor("#D96570")
 
@@ -1837,10 +1970,4 @@ class KieboardView(context: Context) : View(context) {
             arrayOf(";", "/", "(", ")", "#", "!", ",", "?")
         )
     }
-
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        requestApplyInsets()
-    }
-
 }
