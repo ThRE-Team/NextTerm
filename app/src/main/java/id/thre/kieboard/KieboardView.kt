@@ -254,6 +254,7 @@ class KieboardView(context: Context) : View(context) {
         isExtShiftActive = !isExtShiftActive
         if (currentMode == MODE_QWERTY) {
             buildKeys()
+            requestLayout()
         }
         invalidate()
     }
@@ -264,6 +265,7 @@ class KieboardView(context: Context) : View(context) {
         isExtShiftActive = false
         if (currentMode == MODE_QWERTY) {
             buildKeys()
+            requestLayout()
         }
         invalidate()
     }
