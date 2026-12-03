@@ -88,6 +88,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import id.thre.apps.EditTextScreen
+import id.thre.apps.NextAudioController
+import id.thre.apps.NextExpandedAudioPlayer
+import id.thre.apps.NextTabMiniAudioControl
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
 import id.thre.ui.NextSimpleTopBar
@@ -122,6 +125,9 @@ fun NTermScreen(onBack: (() -> Unit)? = null) {
 @Composable
 fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
     var editingEntry by remember { mutableStateOf<NextTermFmEntry?>(null) }
+    val audioController = remember { NextAudioController() }
+    var isAudioExpanded by remember { mutableStateOf(true) }
+
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -564,6 +570,7 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
         startShellSession(sessions.first(), autoSu, true, false)
 
         onDispose {
+            audioController.stopAndClose()
             sessions.forEach { s ->
                 s.isDisposed = true
                 stopShellSession(s)
@@ -1155,6 +1162,22 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
     }
 
     NextBackgroundBox { bgConfig ->
+        val miniAudioBgColor = if (bgConfig.hasCustomBg) {
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = bgConfig.surfaceOpacity.coerceIn(0.45f, 0.92f))
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        }
+        val expandedAudioBgColor = if (visualConfig.hasCustomBg) {
+            TermFmPaneBg.copy(alpha = (visualConfig.surfaceOpacity * 0.55f).coerceIn(0.25f, 0.85f))
+        } else {
+            TermFmPaneBg
+        }
+        val menuContainerColor = if (visualConfig.hasCustomBg) {
+            TermMenuBg.copy(alpha = visualConfig.surfaceOpacity.coerceIn(0.65f, 0.96f))
+        } else {
+            TermMenuBg
+        }
+
         Scaffold(
             containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
@@ -1254,85 +1277,114 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
                     ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Multi-Session Tabs Row (Auto-hidden when only 1 tab exists)
-                if (sessions.size > 1) {
+                // Multi-Session Tabs Row + Mini Audio Control
+                if (sessions.size > 1 || audioController.isVisible) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        sessions.forEachIndexed { index, session ->
-                            val selected = index == activeTabIndex
-                            val tabBorder = if (selected) {
-                                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                            } else {
-                                effectiveMenuBorder
-                            }
-                            Surface(
-                                shape = CircleShape,
-                                border = tabBorder,
-                                color = if (selected) {
-                                    if (bgConfig.hasCustomBg) {
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = bgConfig.surfaceOpacity.coerceIn(0.45f, 0.92f))
-                                    } else {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    }
-                                } else {
-                                    if (bgConfig.hasCustomBg) {
-                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = (bgConfig.surfaceOpacity * 0.65f).coerceIn(0.25f, 0.85f))
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainer
-                                    }
-                                },
-                                contentColor = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    ThreTextPrimary
-                                },
-                                modifier = Modifier.clickable {
-                                    activeTabIndex = index
-                                    fmNavHistory.clear()
-                                    if (fmMode != FM_MODE_CLOSED) {
-                                        refreshFileManager(session.currentDir, session.isRootShell)
-                                    }
-                                }
+                        if (sessions.size > 1) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState())
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(
-                                        start = 12.dp,
-                                        end = 6.dp,
-                                        top = 5.dp,
-                                        bottom = 5.dp
-                                    )
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .clip(CircleShape)
-                                            .background(if (session.isRootShell) KaliRootRed else KaliUserGreen)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = session.title,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    IconButton(
-                                        onClick = { closeTab(index) },
-                                        modifier = Modifier.size(18.dp)
+                                sessions.forEachIndexed { index, session ->
+                                    val selected = index == activeTabIndex
+                                    val tabBorder = if (selected) {
+                                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        effectiveMenuBorder
+                                    }
+                                    Surface(
+                                        shape = CircleShape,
+                                        border = tabBorder,
+                                        color = if (selected) {
+                                            if (bgConfig.hasCustomBg) {
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = bgConfig.surfaceOpacity.coerceIn(0.45f, 0.92f))
+                                            } else {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            }
+                                        } else {
+                                            if (bgConfig.hasCustomBg) {
+                                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = (bgConfig.surfaceOpacity * 0.65f).coerceIn(0.25f, 0.85f))
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceContainer
+                                            }
+                                        },
+                                        contentColor = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            ThreTextPrimary
+                                        },
+                                        modifier = Modifier.clickable {
+                                            activeTabIndex = index
+                                            fmNavHistory.clear()
+                                            if (fmMode != FM_MODE_CLOSED) {
+                                                refreshFileManager(session.currentDir, session.isRootShell)
+                                            }
+                                        }
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Close,
-                                            contentDescription = "Close Tab",
-                                            modifier = Modifier.size(13.dp)
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(
+                                                start = 12.dp,
+                                                end = 6.dp,
+                                                top = 5.dp,
+                                                bottom = 5.dp
+                                            )
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (session.isRootShell) KaliRootRed else KaliUserGreen)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = session.title,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            IconButton(
+                                                onClick = { closeTab(index) },
+                                                modifier = Modifier.size(18.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Close,
+                                                    contentDescription = "Close Tab",
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+
+                        if (audioController.isVisible) {
+                            if (sessions.size > 1) {
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            NextTabMiniAudioControl(
+                                controller = audioController,
+                                isExpanded = isAudioExpanded,
+                                onToggleExpand = { isAudioExpanded = !isAudioExpanded },
+                                onStop = {
+                                    audioController.stopAndClose()
+                                    isAudioExpanded = true
+                                },
+                                border = effectiveMenuBorder,
+                                containerColor = miniAudioBgColor,
+                                accentMagenta = TermMediaMagenta,
+                                accentMint = TermGeminiMint,
+                                accentRed = KaliRootRed
+                            )
                         }
                     }
                 }
@@ -1544,6 +1596,10 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
                         onEditTextFile = { entry -> editingEntry = entry },
                         onExecuteEntry = { entry -> executeFmEntry(activeSession, entry) },
                         onOpenWithSystem = { file -> openFileWithSystem(activeSession, file) },
+                        onPlayAudio = { entry ->
+                            isAudioExpanded = true
+                            audioController.playFromTarget(entry.fullPath)
+                        },
                         onRequestRename = { entry -> renameTarget = entry },
                         onRequestDelete = { entry -> deleteTarget = entry },
                         onInsertPath = { fullPath -> insertTextAtCursor(activeSession, quoteShellPath(fullPath)) }
@@ -1609,6 +1665,22 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
                         }
                     }
                 }
+
+                // Expanded Audio Player Panel above Bottom Action Bar
+                NextExpandedAudioPlayer(
+                    controller = audioController,
+                    isExpanded = isAudioExpanded,
+                    cardBorder = cardBorder,
+                    menuBorder = effectiveMenuBorder,
+                    containerColor = expandedAudioBgColor,
+                    menuBgColor = menuContainerColor,
+                    accentMagenta = TermMediaMagenta,
+                    accentMint = TermGeminiMint,
+                    accentBlue = TermGeminiBlue,
+                    accentRed = KaliRootRed,
+                    textLight = TermTextLight,
+                    textMuted = KaliPathGray
+                )
 
                 // Bottom Action Bar: Paste | Copy | History | Clear | Send
                 Surface(
@@ -1685,11 +1757,7 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
                                 },
                                 shape = RoundedCornerShape(16.dp),
                                 border = effectiveMenuBorder,
-                                containerColor = if (visualConfig.hasCustomBg) {
-                                    TermMenuBg.copy(alpha = visualConfig.surfaceOpacity.coerceIn(0.65f, 0.96f))
-                                } else {
-                                    TermMenuBg
-                                },
+                                containerColor = menuContainerColor,
                                 modifier = Modifier.widthIn(min = 240.dp, max = 310.dp)
                             ) {
                                 Row(

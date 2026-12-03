@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.thre.apps.isSupportedAudioFile
 import id.thre.ui.NextCard
 import id.thre.ui.rememberNextVisualConfig
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +75,7 @@ internal fun NFileManagerCard(
     onEditTextFile: (NextTermFmEntry) -> Unit,
     onExecuteEntry: (NextTermFmEntry) -> Unit,
     onOpenWithSystem: (File) -> Unit,
+    onPlayAudio: (NextTermFmEntry) -> Unit,
     onRequestRename: (NextTermFmEntry) -> Unit,
     onRequestDelete: (NextTermFmEntry) -> Unit,
     onInsertPath: (String) -> Unit
@@ -208,6 +210,7 @@ internal fun NFileManagerCard(
 
                     val isHidden = entry.name.startsWith(".") && !entry.isParentNav
                     val lowerName = entry.name.lowercase(Locale.US)
+                    val isAudioFile = !entry.isDir && isSupportedAudioFile(entry.name)
                     val isApkOrBundle = !entry.isDir && (
                         lowerName.endsWith(".apk") ||
                             lowerName.endsWith(".apks") ||
@@ -218,7 +221,7 @@ internal fun NFileManagerCard(
                     val isZipFile = !entry.isDir && lowerName.endsWith(".zip")
                     val isScriptFile = !entry.isDir && (lowerName.endsWith(".sh") || entry.isExec)
                     val isTextEditable = !entry.isDir && isEditableTextFile(entry.name)
-                    val hasSpecializedTapAction = isApkOrBundle || isImageFile || isZipFile || isScriptFile || isTextEditable
+                    val hasSpecializedTapAction = isAudioFile || isApkOrBundle || isImageFile || isZipFile || isScriptFile || isTextEditable
                     val currentlyHidden = entry.name.startsWith(".")
 
                     val (labelText, textColor, isBold) = when {
@@ -275,6 +278,16 @@ internal fun NFileManagerCard(
                             containerColor = menuContainerColor,
                             border = effectiveBorder
                         ) {
+                            if (isAudioFile) {
+                                DropdownMenuItem(
+                                    text = { Text("Play", color = TermMediaMagenta, fontWeight = FontWeight.Bold) },
+                                    leadingIcon = { Icon(Icons.Filled.PlayArrow, null, tint = TermMediaMagenta) },
+                                    onClick = {
+                                        showTapMenu = false
+                                        onPlayAudio(entry)
+                                    }
+                                )
+                            }
                             if (isImageFile) {
                                 DropdownMenuItem(
                                     text = { Text("Flash to Boot", color = TermArchiveRed, fontWeight = FontWeight.Bold) },
