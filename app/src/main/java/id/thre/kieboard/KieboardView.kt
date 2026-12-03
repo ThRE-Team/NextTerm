@@ -206,11 +206,7 @@ class KieboardView(context: Context) : View(context) {
                 key.code == CODE_SHIFT -> {
                     longPressHandled = true
                     triggerKeyFeedback(true)
-                    val nextExtShift = !isExtShiftActive
-                    if (nextExtShift && !prefs.isExtraKeysEnabled) {
-                        prefs.isExtraKeysEnabled = true
-                    }
-                    if (nextExtShift && shiftState == 1) {
+                    if (!isExtShiftActive && shiftState == 1) {
                         shiftState = 0
                     }
                     toggleExtShift()
