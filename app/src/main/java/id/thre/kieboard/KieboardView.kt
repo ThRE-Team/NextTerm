@@ -95,7 +95,7 @@ class KieboardView(context: Context) : View(context) {
     private var colorPopupBg: Int = 0
     private var colorSpacePillOutline: Int = 0
 
-    // EnjoyTheme Card Colors (untuk mode BORDER_ENJOY)
+    // EnjoyTheme Card Colors (for BORDER_ENJOY mode)
     private var enjoySurfaceContainer: Int = 0
     private var enjoyDefaultBorderColor: Int = 0
     private var enjoyBorderStyle: String = "default"
@@ -343,13 +343,20 @@ class KieboardView(context: Context) : View(context) {
         return (54f * resources.displayMetrics.density).toInt()
     }
 
-    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            insets.getInsets(WindowInsets.Type.navigationBars()).bottom
-        } else {
-            @Suppress("DEPRECATION")
-            insets.systemWindowInsetBottom
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        rootWindowInsets?.let { insets ->
+            val bottom = extractNavBarBottomInset(insets)
+            if (bottom != navBarInsetBottom) {
+                navBarInsetBottom = bottom
+                requestLayout()
+            }
         }
+        requestApplyInsets()
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        val bottom = extractNavBarBottomInset(insets)
         if (bottom != navBarInsetBottom) {
             navBarInsetBottom = bottom
             requestLayout()
@@ -358,11 +365,23 @@ class KieboardView(context: Context) : View(context) {
         return super.onApplyWindowInsets(insets)
     }
 
+    private fun extractNavBarBottomInset(insets: WindowInsets): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+        } else {
+            @Suppress("DEPRECATION")
+            insets.systemWindowInsetBottom
+        }
+    }
+
+    /**
+     * Unified bottom offset for both custom background and default/color backgrounds:
+     * combines the actual system navigation bar inset with the user's `bottomOffsetDp` preference.
+     */
     private fun getBottomNavigationOffset(): Int {
-        if (!hasCustomBackground()) return 0
-        if (navBarInsetBottom > 0) return navBarInsetBottom
-        val id = resources.getIdentifier("navigation_bar_height", "dimen", "android")
-        return if (id > 0) resources.getDimensionPixelSize(id) else 0
+        val density = resources.displayMetrics.density
+        val userOffsetPx = (prefs.bottomOffsetDp * density).roundToInt()
+        return navBarInsetBottom + userOffsetPx
     }
 
     private fun resolveIsDarkMode(): Boolean {
@@ -425,7 +444,6 @@ class KieboardView(context: Context) : View(context) {
             enjoyDefaultBorderColor = Color.argb(31, 15, 23, 42)
         }
 
-        // Lapisan Scrim / Peredup Wallpaper mengikuti EnjoyTheme (NextBackgroundBox)
         val wallpaperOpacity = prefs.getEnjoyWallpaperOpacity()
         val dimAlpha = ((1f - wallpaperOpacity) * 255f).roundToInt().coerceIn(0, 255)
         val scrimBase = when {
@@ -964,12 +982,10 @@ class KieboardView(context: Context) : View(context) {
         val dstAspect = dstWidth.toFloat() / dstHeight.toFloat()
 
         if (srcAspect > dstAspect) {
-            // Gambar lebih lebar dari kanvas -> potong sisi kiri & kanan secara seimbang
             val cropW = (bmpHeight * dstAspect).roundToInt().coerceIn(1, bmpWidth)
             val left = (bmpWidth - cropW) / 2
             outRect.set(left, 0, left + cropW, bmpHeight)
         } else {
-            // Gambar lebih tinggi dari kanvas -> potong sisi atas & bawah secara seimbang
             val cropH = (bmpWidth / dstAspect).roundToInt().coerceIn(1, bmpHeight)
             val top = (bmpHeight - cropH) / 2
             outRect.set(0, top, bmpWidth, top + cropH)
@@ -1155,7 +1171,6 @@ class KieboardView(context: Context) : View(context) {
             dstBgRect.set(0, topInset, width, height)
             canvas.drawBitmap(bgBmp, srcBgRect, dstBgRect, bitmapPaint)
 
-            // Lapisan Scrim / Peredup Wallpaper mengikuti pengaturan EnjoyTheme
             if (Color.alpha(enjoyScrimColor) > 0) {
                 canvas.drawRect(0f, topInset.toFloat(), width.toFloat(), height.toFloat(), scrimPaint)
             }

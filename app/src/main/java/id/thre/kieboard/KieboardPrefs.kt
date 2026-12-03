@@ -42,6 +42,10 @@ class KieboardPrefs(context: Context) {
         get() = prefs.getInt(KEY_HEIGHT_SCALE, 100).coerceIn(70, 130)
         set(value) = prefs.edit { putInt(KEY_HEIGHT_SCALE, value.coerceIn(70, 130)) }
 
+    var bottomOffsetDp: Int
+        get() = prefs.getInt(KEY_BOTTOM_OFFSET_DP, 0).coerceIn(0, 48)
+        set(value) = prefs.edit { putInt(KEY_BOTTOM_OFFSET_DP, value.coerceIn(0, 48)) }
+
     var isSpaceTrackpadEnabled: Boolean
         get() = prefs.getBoolean(KEY_SPACE_TRACKPAD, true)
         set(value) = prefs.edit { putBoolean(KEY_SPACE_TRACKPAD, value) }
@@ -138,6 +142,7 @@ class KieboardPrefs(context: Context) {
         const val KEY_EXTRA_KEYS_ROW = "extra_keys_row"
         const val KEY_SHOW_HINTS = "show_hints"
         const val KEY_HEIGHT_SCALE = "height_scale"
+        const val KEY_BOTTOM_OFFSET_DP = "bottom_offset_dp"
 
         const val KEY_SPACE_TRACKPAD = "space_trackpad"
         const val KEY_SPACE_TEXT_ENABLED = "space_text_enabled"

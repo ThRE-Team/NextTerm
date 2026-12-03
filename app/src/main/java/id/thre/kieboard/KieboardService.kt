@@ -37,6 +37,7 @@ class KieboardService : InputMethodService(), KieboardView.OnKeyboardActionListe
         keyboardView?.let {
             it.reloadSettingsAndColors()
             updateNavigationBarColor()
+            it.requestApplyInsets()
         }
     }
 
@@ -45,6 +46,7 @@ class KieboardService : InputMethodService(), KieboardView.OnKeyboardActionListe
         keyboardView?.let {
             it.reloadSettingsAndColors()
             updateNavigationBarColor()
+            it.requestApplyInsets()
         }
     }
 
@@ -54,6 +56,7 @@ class KieboardService : InputMethodService(), KieboardView.OnKeyboardActionListe
 
         view.reloadSettingsAndColors()
         updateNavigationBarColor()
+        view.requestApplyInsets()
         view.resetAllExtraModifiers()
         view.updateKeyboardMode(KieboardView.MODE_QWERTY)
         updateAutoCapitalization(info)
@@ -224,7 +227,6 @@ class KieboardService : InputMethodService(), KieboardView.OnKeyboardActionListe
         val hasExtShift = view.isExtShiftActive
 
         when (primaryCode) {
-            // --- Extra Keys Modifiers (2-State Toggle On/Off) ---
             KieboardView.CODE_EXT_CTRL -> {
                 view.toggleCtrl()
                 return
@@ -240,7 +242,6 @@ class KieboardService : InputMethodService(), KieboardView.OnKeyboardActionListe
                 return
             }
 
-            // --- Extra Navigation & Control Keys ---
             KieboardView.CODE_EXT_ESC -> {
                 sendRawKeyEvent(ic, KeyEvent.KEYCODE_ESCAPE, activeMeta)
                 return
@@ -296,7 +297,6 @@ class KieboardService : InputMethodService(), KieboardView.OnKeyboardActionListe
                 return
             }
 
-            // --- Main Keyboard Keys ---
             KieboardView.CODE_DELETE -> {
                 if (activeMeta != 0) {
                     sendRawKeyEvent(ic, KeyEvent.KEYCODE_DEL, activeMeta)

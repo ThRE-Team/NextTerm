@@ -167,10 +167,11 @@ fun KieboardScreen(
     // Custom Font Color
     var customFontColor by remember { mutableIntStateOf(prefs.customFontColor) }
 
-    // Dimensions & Radius
+    // Dimensions, Radius & Bottom Offset
     var topCornerRadius by remember { mutableIntStateOf(prefs.topCornerRadius) }
     var keyBorderRadius by remember { mutableIntStateOf(prefs.keyBorderRadius) }
     var heightScale by remember { mutableIntStateOf(prefs.heightScale) }
+    var bottomOffsetDp by remember { mutableIntStateOf(prefs.bottomOffsetDp) }
 
     // Layout & Key Features
     var extraKeysEnabled by remember { mutableStateOf(prefs.isExtraKeysEnabled) }
@@ -669,7 +670,7 @@ fun KieboardScreen(
                     )
                 }
 
-                // --- CARD 5: DIMENSIONS & RADIUS ---
+                // --- CARD 5: DIMENSIONS, RADIUS & BOTTOM OFFSET ---
                 KieboardSectionCard(
                     title = "Dimensions & Radius",
                     icon = Icons.Filled.AspectRatio,
@@ -713,6 +714,20 @@ fun KieboardScreen(
                             val rounded = it.roundToInt().coerceIn(70, 130)
                             heightScale = rounded
                             prefs.heightScale = rounded
+                        },
+                        primaryTint = primaryTint,
+                        secondaryTint = secondaryTint
+                    )
+
+                    KieboardSliderRow(
+                        label = "Bottom Offset (Navbar Spacing)",
+                        valueText = if (bottomOffsetDp == 0) "0 dp" else "$bottomOffsetDp dp",
+                        value = bottomOffsetDp.toFloat(),
+                        valueRange = 0f..48f,
+                        onValueChange = {
+                            val rounded = it.roundToInt().coerceIn(0, 48)
+                            bottomOffsetDp = rounded
+                            prefs.bottomOffsetDp = rounded
                         },
                         primaryTint = primaryTint,
                         secondaryTint = secondaryTint
