@@ -6,16 +6,77 @@ package id.thre.kieboard
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import android.os.UserManager
 import androidx.core.content.edit
 import java.io.File
 
 class KieboardPrefs(context: Context) {
 
     private val appContext: Context = context.applicationContext
-    private val prefs: SharedPreferences =
-        appContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-    private val enjoyPrefs: SharedPreferences =
-        appContext.getSharedPreferences(ENJOY_PREF_NAME, Context.MODE_PRIVATE)
+    private val deviceContext: Context = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        appContext.createDeviceProtectedStorageContext()
+    } else {
+        appContext
+    }
+
+    private val prefs: SharedPreferences
+    private val enjoyCachePrefs: SharedPreferences
+
+    init {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isUserUnlocked()) {
+            // Pindahkan preferensi khusus Kieboard dari CE ke DE (sekali saja)
+            deviceContext.moveSharedPreferencesFrom(appContext, PREF_NAME)
+            migrateBackgroundFileIfNeeded()
+        }
+
+        prefs = deviceContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        enjoyCachePrefs = deviceContext.getSharedPreferences(ENJOY_DE_CACHE_NAME, Context.MODE_PRIVATE)
+
+        // Sinkronkan pembacaan EnjoyTheme ("settings") ke DE cache saat perangkat sudah unlocked
+        syncEnjoySettingsToDeCache()
+    }
+
+    private fun isUserUnlocked(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return true
+        val um = appContext.getSystemService(UserManager::class.java)
+        return um?.isUserUnlocked ?: true
+    }
+
+    private fun migrateBackgroundFileIfNeeded() {
+        runCatching {
+            val legacyFile = File(appContext.filesDir, BG_FILE_NAME)
+            val deFile = File(deviceContext.filesDir, BG_FILE_NAME)
+            if (legacyFile.exists()) {
+                if (!deFile.exists() || legacyFile.lastModified() > deFile.lastModified()) {
+                    legacyFile.copyTo(deFile, overwrite = true)
+                }
+                legacyFile.delete()
+            }
+        }
+    }
+
+    private fun getActiveEnjoyPrefs(): SharedPreferences {
+        if (isUserUnlocked()) {
+            syncEnjoySettingsToDeCache()
+            return appContext.getSharedPreferences(ENJOY_PREF_NAME, Context.MODE_PRIVATE)
+        }
+        return enjoyCachePrefs
+    }
+
+    private fun syncEnjoySettingsToDeCache() {
+        if (!isUserUnlocked()) return
+        runCatching {
+            val ceEnjoy = appContext.getSharedPreferences(ENJOY_PREF_NAME, Context.MODE_PRIVATE)
+            enjoyCachePrefs.edit {
+                putString("home_style", ceEnjoy.getString("home_style", "next_manager"))
+                putString("border_style", ceEnjoy.getString("border_style", "default"))
+                putFloat("wallpaper_opacity", ceEnjoy.getFloat("wallpaper_opacity", 0.60f))
+                putBoolean("enable_amoled", ceEnjoy.getBoolean("enable_amoled", false))
+                putString("theme_mode", ceEnjoy.getString("theme_mode", "system"))
+            }
+        }
+    }
 
     var isNumberRowEnabled: Boolean
         get() = prefs.getBoolean(KEY_NUMBER_ROW, false)
@@ -71,7 +132,7 @@ class KieboardPrefs(context: Context) {
         set(value) = prefs.edit { putString(KEY_BG_MODE, value) }
 
     fun getBackgroundImageFile(): File {
-        return File(appContext.filesDir, "keyboard_bg.jpg")
+        return File(deviceContext.filesDir, BG_FILE_NAME)
     }
 
     var customFontColor: Int
@@ -115,26 +176,29 @@ class KieboardPrefs(context: Context) {
         set(value) = prefs.edit { putFloat(KEY_ENJOY_KEY_OPACITY, value.coerceIn(0f, 1f)) }
 
     fun getEnjoyBorderStyle(): String {
-        val homeStyle = enjoyPrefs.getString("home_style", "next_manager") ?: "next_manager"
+        val sp = getActiveEnjoyPrefs()
+        val homeStyle = sp.getString("home_style", "next_manager") ?: "next_manager"
         if (homeStyle != "next_manager") return "disable"
-        return enjoyPrefs.getString("border_style", "default") ?: "default"
+        return sp.getString("border_style", "default") ?: "default"
     }
 
     fun getEnjoyWallpaperOpacity(): Float {
-        return enjoyPrefs.getFloat("wallpaper_opacity", 0.60f).coerceIn(0f, 1f)
+        return getActiveEnjoyPrefs().getFloat("wallpaper_opacity", 0.60f).coerceIn(0f, 1f)
     }
 
     fun isEnjoyAmoledEnabled(): Boolean {
-        return enjoyPrefs.getBoolean("enable_amoled", false)
+        return getActiveEnjoyPrefs().getBoolean("enable_amoled", false)
     }
 
     fun getEnjoyThemeMode(): String {
-        return enjoyPrefs.getString("theme_mode", "system") ?: "system"
+        return getActiveEnjoyPrefs().getString("theme_mode", "system") ?: "system"
     }
 
     companion object {
         private const val PREF_NAME = "thre_keyboard_prefs"
         private const val ENJOY_PREF_NAME = "settings"
+        private const val ENJOY_DE_CACHE_NAME = "thre_enjoy_de_cache"
+        private const val BG_FILE_NAME = "keyboard_bg.jpg"
 
         const val KEY_NUMBER_ROW = "number_row"
         const val KEY_OVERRIDE_NUM_ROW = "override_num_row"

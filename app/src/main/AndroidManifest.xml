@@ -63,6 +63,7 @@
         <service
             android:name="id.thre.kieboard.KieboardService"
             android:label="Kieboard"
+            android:directBootAware="true"
             android:permission="android.permission.BIND_INPUT_METHOD"
             android:exported="true">
             <intent-filter>
