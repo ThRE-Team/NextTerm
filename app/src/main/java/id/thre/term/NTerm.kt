@@ -75,7 +75,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -678,7 +681,7 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
         val clip = cm.primaryClip ?: return
         if (clip.itemCount > 0) {
             val pasteText = clip.getItemAt(0).coerceToText(context)?.toString() ?: return
-            val clean = pasteText.replace("\r", "").replace("\n", " ")
+            val clean = pasteText.replace("\r\n", "\n").replace("\r", "\n")
             val cur = session.inputField.text
             val start = session.inputField.selection.min.coerceIn(0, cur.length)
             val end = session.inputField.selection.max.coerceIn(0, cur.length)
@@ -877,6 +880,13 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
     }
 
     fun dispatchCommand(session: TerminalSessionState, line: String) {
+        if (line.contains('\n')) {
+            session.isListingCommand = false
+            session.listingFilterMode = LIST_MODE_ALL
+            sendRawToShell(session, line)
+            sendPwdSync(session)
+            return
+        }
         val parts = line.split("\\s+".toRegex(), limit = 2)
         val cmd = parts[0].lowercase(Locale.US)
         val args = if (parts.size > 1) parts[1].trim() else ""
@@ -1413,8 +1423,22 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
 
                                             BasicTextField(
                                                 value = activeSession.inputField,
-                                                onValueChange = { activeSession.inputField = it },
-                                                singleLine = true,
+                                                onValueChange = { newValue ->
+                                                    val normalized = newValue.text.replace("\r\n", "\n").replace("\r", "\n")
+                                                    activeSession.inputField = if (normalized == newValue.text) {
+                                                        newValue
+                                                    } else {
+                                                        newValue.copy(text = normalized)
+                                                    }
+                                                },
+                                                singleLine = false,
+                                                maxLines = 1,
+                                                visualTransformation = VisualTransformation { text ->
+                                                    TransformedText(
+                                                        AnnotatedString(text.text.replace('\n', '↵')),
+                                                        OffsetMapping.Identity
+                                                    )
+                                                },
                                                 textStyle = TerminalMonoMetricsStyle,
                                                 cursorBrush = SolidColor(accentColor),
                                                 keyboardOptions = KeyboardOptions(
@@ -1435,6 +1459,10 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
                                                     .onPreviewKeyEvent { keyEvent ->
                                                         if (keyEvent.type == KeyEventType.KeyDown) {
                                                             when {
+                                                                keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter -> {
+                                                                    submitCurrentLine(activeSession)
+                                                                    true
+                                                                }
                                                                 keyEvent.key == Key.DirectionUp -> {
                                                                     cycleHistory(activeSession, -1)
                                                                     true
@@ -1866,7 +1894,7 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
                                                 DropdownMenuItem(
                                                     text = {
                                                         Text(
-                                                            text = cmdItem,
+                                                            text = cmdItem.replace("\n", " ↵ "),
                                                             color = TermTextLight,
                                                             fontSize = 12.5.sp,
                                                             maxLines = 1,
