@@ -6,11 +6,14 @@ package id.thre.apps
 
 import android.media.MediaPlayer
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -25,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.thre.ui.NextCard
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
@@ -222,77 +226,166 @@ class NextAudioController {
     }
 }
 
+private fun formatAudioDuration(ms: Int): String {
+    val totalSec = (ms / 1000).coerceAtLeast(0)
+    val min = totalSec / 60
+    val sec = totalSec % 60
+    return String.format(Locale.US, "%02d:%02d", min, sec)
+}
+
+/**
+ * Mini Control di sisi kanan baris Tab: [Show/Hide] [Play/Pause] [Stop]
+ */
 @Composable
-fun NextAudioPlayerBar(
+fun NextTabMiniAudioControl(
     controller: NextAudioController,
-    headerBgColor: Color,
-    menuBgColor: Color,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onStop: () -> Unit,
     border: BorderStroke,
+    containerColor: Color,
+    accentMagenta: Color = Color(0xFFD946EF),
+    accentMint: Color = Color(0xFF4CE0B3),
+    accentRed: Color = Color(0xFFF01E1E),
+    modifier: Modifier = Modifier
+) {
+    if (!controller.isVisible) return
+
+    Surface(
+        shape = CircleShape,
+        border = border,
+        color = containerColor,
+        modifier = modifier
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        ) {
+            IconButton(
+                onClick = onToggleExpand,
+                modifier = Modifier.size(26.dp)
+            ) {
+                Icon(
+                    imageVector = if (isExpanded) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
+                    contentDescription = if (isExpanded) "Hide Player" else "Show Player",
+                    tint = accentMagenta,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            IconButton(
+                onClick = { controller.togglePlayPause() },
+                modifier = Modifier.size(26.dp)
+            ) {
+                Icon(
+                    imageVector = if (controller.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (controller.isPlaying) "Pause" else "Play",
+                    tint = accentMint,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+
+            IconButton(
+                onClick = onStop,
+                modifier = Modifier.size(26.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Stop,
+                    contentDescription = "Stop",
+                    tint = accentRed,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Panel Player dengan Seekbar di atas Bottom Bar (muncul saat tombol Show/Hide aktif)
+ */
+@Composable
+fun NextExpandedAudioPlayer(
+    controller: NextAudioController,
+    isExpanded: Boolean,
+    cardBorder: BorderStroke?,
+    menuBorder: BorderStroke,
+    containerColor: Color,
+    menuBgColor: Color,
     accentMagenta: Color = Color(0xFFD946EF),
     accentMint: Color = Color(0xFF4CE0B3),
     accentBlue: Color = Color(0xFF6EA8FF),
     accentRed: Color = Color(0xFFF01E1E),
     textLight: Color = Color(0xFFE6EDF7),
     textMuted: Color = Color(0xFFC8CDD5),
-    dividerColor: Color = Color(0xFF2A303C),
     modifier: Modifier = Modifier
 ) {
-    if (!controller.isVisible) return
+    if (!controller.isVisible || !isExpanded) return
 
     var showPlaylistMenu by remember { mutableStateOf(false) }
+    var isSeeking by remember { mutableStateOf(false) }
+    var sliderPosition by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(controller.isPlaying, controller.currentIndex) {
         while (controller.isPlaying) {
             controller.syncProgress()
-            delay(400L)
+            delay(300L)
         }
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalDivider(color = dividerColor, thickness = 1.dp)
+    LaunchedEffect(controller.positionMs, isSeeking) {
+        if (!isSeeking) {
+            sliderPosition = controller.positionMs.toFloat()
+        }
+    }
 
+    NextCard(
+        cornerRadius = 18.dp,
+        border = cardBorder,
+        containerColor = containerColor,
+        contentColor = textLight,
+        modifier = modifier.fillMaxWidth()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(headerBgColor)
-                .padding(horizontal = 6.dp, vertical = 4.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             val trackName = controller.currentTrack?.name.orEmpty()
-            val progress = if (controller.durationMs > 0) {
-                (controller.positionMs.toFloat() / controller.durationMs.toFloat()).coerceIn(0f, 1f)
-            } else {
-                0f
-            }
+            val maxDuration = controller.durationMs.coerceAtLeast(1).toFloat()
+            val displayPosMs = if (isSeeking) sliderPosition.toInt() else controller.positionMs
 
-            Text(
-                text = controller.errorMessage
-                    ?: "🎵 ${controller.currentIndex + 1}/${controller.playlist.size} • $trackName",
-                color = if (controller.errorMessage != null) accentRed else accentMagenta,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp)
-            )
-
-            LinearProgressIndicator(
-                progress = { progress },
-                color = accentMagenta,
-                trackColor = textMuted.copy(alpha = 0.2f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 3.dp)
-                    .height(2.dp)
-            )
-
-            // 5 Ikon Kontrol: Prev | Play/Pause | Next | List | Stop
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                Icon(
+                    imageVector = Icons.Filled.MusicNote,
+                    contentDescription = null,
+                    tint = accentMagenta,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = trackName,
+                        color = textLight,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = controller.errorMessage
+                            ?: "${controller.currentIndex + 1}/${controller.playlist.size} • ${formatAudioDuration(displayPosMs)} / ${formatAudioDuration(controller.durationMs)}",
+                        color = if (controller.errorMessage != null) accentRed else textMuted,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
                 IconButton(
                     onClick = { controller.playPrevious() },
                     enabled = controller.currentIndex > 0 || controller.positionMs > 3000,
@@ -331,7 +424,6 @@ fun NextAudioPlayerBar(
                     )
                 }
 
-                // Tombol List (Playlist Antrean Folder)
                 Box {
                     IconButton(
                         onClick = { showPlaylistMenu = true },
@@ -349,7 +441,7 @@ fun NextAudioPlayerBar(
                         expanded = showPlaylistMenu,
                         onDismissRequest = { showPlaylistMenu = false },
                         shape = RoundedCornerShape(14.dp),
-                        border = border,
+                        border = menuBorder,
                         containerColor = menuBgColor,
                         modifier = Modifier.widthIn(min = 180.dp, max = 260.dp)
                     ) {
@@ -374,19 +466,30 @@ fun NextAudioPlayerBar(
                         }
                     }
                 }
-
-                IconButton(
-                    onClick = { controller.stopAndClose() },
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Stop,
-                        contentDescription = "Stop",
-                        tint = accentRed,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
             }
+
+            // Interactive Seekbar
+            Slider(
+                value = sliderPosition.coerceIn(0f, maxDuration),
+                onValueChange = { newValue ->
+                    isSeeking = true
+                    sliderPosition = newValue
+                },
+                onValueChangeFinished = {
+                    controller.seekTo(sliderPosition.toInt())
+                    isSeeking = false
+                },
+                valueRange = 0f..maxDuration,
+                enabled = controller.durationMs > 0,
+                colors = SliderDefaults.colors(
+                    thumbColor = accentMagenta,
+                    activeTrackColor = accentMagenta,
+                    inactiveTrackColor = textMuted.copy(alpha = 0.25f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(22.dp)
+            )
         }
     }
 }
