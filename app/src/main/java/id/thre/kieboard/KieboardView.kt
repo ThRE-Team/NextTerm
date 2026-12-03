@@ -195,6 +195,14 @@ class KieboardView(context: Context) : View(context) {
                     requestLayout()
                     invalidate()
                 }
+                key.code == CODE_MODE_SYMBOLS -> {
+                    longPressHandled = true
+                    triggerKeyFeedback(true)
+                    prefs.isNumberRowEnabled = !prefs.isNumberRowEnabled
+                    buildKeys()
+                    requestLayout()
+                    invalidate()
+                }
                 key.code == '.'.code -> {
                     longPressHandled = true
                     triggerKeyFeedback(true)
@@ -1820,6 +1828,7 @@ class KieboardView(context: Context) : View(context) {
                         handler.postDelayed(repeatKeyRunnable, 360L)
                     } else if (hit.styleType != 4 && (
                             hit.code == CODE_ENTER ||
+                            hit.code == CODE_MODE_SYMBOLS ||
                                 hit.code == '.'.code ||
                                 hit.code == ','.code ||
                                 hit.popupChars != null ||
