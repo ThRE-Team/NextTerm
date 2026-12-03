@@ -45,9 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.thre.apps.NextAudioController
-import id.thre.apps.NextAudioPlayerBar
-import id.thre.apps.isSupportedAudioFile
 import id.thre.ui.NextCard
 import id.thre.ui.rememberNextVisualConfig
 import kotlinx.coroutines.Dispatchers
@@ -63,7 +60,6 @@ internal fun NFileManagerCard(
     fmEntries: List<NextTermFmEntry>,
     cardBorder: BorderStroke?,
     modifier: Modifier = Modifier,
-    audioController: NextAudioController? = null,
     onHideKeyboard: () -> Unit,
     onNavigateParent: () -> Unit,
     onNavigateHome: () -> Unit,
@@ -86,13 +82,6 @@ internal fun NFileManagerCard(
     val scope = rememberCoroutineScope()
     val visualConfig = rememberNextVisualConfig()
 
-    val resolvedAudioController = audioController ?: remember { NextAudioController() }
-    if (audioController == null) {
-        DisposableEffect(resolvedAudioController) {
-            onDispose { resolvedAudioController.stopAndClose() }
-        }
-    }
-
     val effectiveBorder = cardBorder ?: BorderStroke(
         1.dp,
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
@@ -111,11 +100,6 @@ internal fun NFileManagerCard(
         TermMenuBg.copy(alpha = visualConfig.surfaceOpacity.coerceIn(0.65f, 0.96f))
     } else {
         TermMenuBg
-    }
-    val dividerColor = if (visualConfig.hasCustomBg) {
-        Color(0xFF2A303C).copy(alpha = 0.55f)
-    } else {
-        Color(0xFF2A303C)
     }
 
     NextCard(
@@ -208,7 +192,7 @@ internal fun NFileManagerCard(
             }
 
             HorizontalDivider(
-                color = dividerColor,
+                color = if (visualConfig.hasCustomBg) Color(0xFF2A303C).copy(alpha = 0.55f) else Color(0xFF2A303C),
                 thickness = 1.dp
             )
 
@@ -224,7 +208,6 @@ internal fun NFileManagerCard(
 
                     val isHidden = entry.name.startsWith(".") && !entry.isParentNav
                     val lowerName = entry.name.lowercase(Locale.US)
-                    val isAudioFile = !entry.isDir && isSupportedAudioFile(entry.name)
                     val isApkOrBundle = !entry.isDir && (
                         lowerName.endsWith(".apk") ||
                             lowerName.endsWith(".apks") ||
@@ -235,13 +218,13 @@ internal fun NFileManagerCard(
                     val isZipFile = !entry.isDir && lowerName.endsWith(".zip")
                     val isScriptFile = !entry.isDir && (lowerName.endsWith(".sh") || entry.isExec)
                     val isTextEditable = !entry.isDir && isEditableTextFile(entry.name)
-                    val hasSpecializedTapAction = isAudioFile || isApkOrBundle || isImageFile || isZipFile || isScriptFile || isTextEditable
+                    val hasSpecializedTapAction = isApkOrBundle || isImageFile || isZipFile || isScriptFile || isTextEditable
                     val currentlyHidden = entry.name.startsWith(".")
 
                     val (labelText, textColor, isBold) = when {
                         entry.isParentNav -> Triple("📁 ..", TermGeminiBlue, true)
                         entry.isDir -> Triple(
-                            (if (isHidden) "🔒 " else "📁 ") + entry.name,
+                            (if (isHidden) "📂 " else "📁 ") + entry.name,
                             if (isHidden) Color(0xFF60A5FA) else TermDirBlue,
                             true
                         )
@@ -292,16 +275,6 @@ internal fun NFileManagerCard(
                             containerColor = menuContainerColor,
                             border = effectiveBorder
                         ) {
-                            if (isAudioFile) {
-                                DropdownMenuItem(
-                                    text = { Text("Play Audio", color = TermMediaMagenta, fontWeight = FontWeight.Bold) },
-                                    leadingIcon = { Icon(Icons.Filled.PlayArrow, null, tint = TermMediaMagenta) },
-                                    onClick = {
-                                        showTapMenu = false
-                                        resolvedAudioController.playFromTarget(entry.fullPath)
-                                    }
-                                )
-                            }
                             if (isImageFile) {
                                 DropdownMenuItem(
                                     text = { Text("Flash to Boot", color = TermArchiveRed, fontWeight = FontWeight.Bold) },
@@ -573,21 +546,6 @@ internal fun NFileManagerCard(
                     )
                 }
             }
-
-            // Integrated Audio Player Footer: Prev | Play/Pause | Next | List | Stop
-            NextAudioPlayerBar(
-                controller = resolvedAudioController,
-                headerBgColor = fmHeaderColor,
-                menuBgColor = menuContainerColor,
-                border = effectiveBorder,
-                accentMagenta = TermMediaMagenta,
-                accentMint = TermGeminiMint,
-                accentBlue = TermGeminiBlue,
-                accentRed = KaliRootRed,
-                textLight = TermTextLight,
-                textMuted = KaliPathGray,
-                dividerColor = dividerColor
-            )
         }
     }
 }
