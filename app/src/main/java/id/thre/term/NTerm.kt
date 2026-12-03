@@ -88,6 +88,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import id.thre.apps.EditTextScreen
+import id.thre.apps.NextAudioController
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
 import id.thre.ui.NextSimpleTopBar
@@ -199,6 +200,10 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
     var isVerticalSplit by remember { mutableStateOf(false) }
     val fmEntries = remember { mutableStateListOf<NextTermFmEntry>() }
     val fmNavHistory = remember { mutableStateListOf<String>() }
+    val audioController = remember { NextAudioController() }
+        DisposableEffect(Unit) {
+            onDispose { audioController.stopAndClose() }
+    }
 
     // Dialog & Bottom Menu States
     var renameTarget by remember { mutableStateOf<NextTermFmEntry?>(null) }
