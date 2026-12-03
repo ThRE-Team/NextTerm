@@ -891,7 +891,7 @@ fun KieboardScreen(
                     titleColor = primaryTint
                 ) {
                     Text(
-                        text = "Kieboard v2.4 (id.thre.kieboard) is a lightweight PC-style custom keyboard featuring multi-modifier combinations (Ctrl, Alt, 2-state Shift), spacebar cursor trackpad, and full EnjoyTheme integration.",
+                        text = "Kieboard v3.0 is a lightweight PC-style custom keyboard featuring multi-modifier combinations (Ctrl, Alt, 2-state Shift), spacebar cursor trackpad, and full EnjoyTheme integration.",
                         style = MaterialTheme.typography.bodySmall,
                         color = secondaryTint
                     )
@@ -912,7 +912,7 @@ fun KieboardScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Crafting with Cracking...",
+                        text = "Crafting with Control",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         fontStyle = FontStyle.Italic,

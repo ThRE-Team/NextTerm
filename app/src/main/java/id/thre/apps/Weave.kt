@@ -190,8 +190,8 @@ fun WeaveScreen(
         listOf(
             WeaveInstructionStep(
                 stepNumber = 1,
-                title = "Open BackUP Module & Grant Root Permission",
-                description = "Open the BackUP screen from the NextTerm home hub. Make sure your device has root access (su) and internal storage is accessible.",
+                title = "Open Back-UP Module & Grant Root Permission",
+                description = "Open the Back-UP screen from the NextTerm home hub. Make sure your device has root access (su) and internal storage is accessible.",
                 commandHint = "/sdcard/NextTerm/Back-UP/"
             ),
             WeaveInstructionStep(
@@ -257,7 +257,7 @@ fun WeaveScreen(
             },
             topBar = {
                 NextSimpleTopBar(
-                    title = "Weave",
+                    title = "linex Project",
                     subtitle = "About, Developer & Usage Guide",
                     pillBorder = cardBorder,
                     onBack = onBack ?: {
@@ -329,7 +329,7 @@ fun WeaveScreen(
                                 )
                                 WeaveInfoRow(
                                     label = "Ecosystem Modules",
-                                    value = "N-Term • BackUP • Kieboard",
+                                    value = "N-Term • Back-UP • Kieboard",
                                     contentTint = contentTint,
                                     subTint = subTint
                                 )
@@ -427,14 +427,14 @@ fun WeaveScreen(
                     WeaveGuideTab.BACKUP -> {
                         item {
                             WeaveSectionCard(
-                                title = "BackUP Module Overview",
+                                title = "Back-UP Module Overview",
                                 icon = Icons.Filled.Archive,
                                 iconTint = ThreAccentOrange,
                                 cardBorder = cardBorder,
                                 contentTint = contentTint
                             ) {
                                 Text(
-                                    text = "BackUP (NextBackup) lets you back up and restore installed applications along with their associated components to /sdcard/NextTerm/Back-UP/.",
+                                    text = "Back-UP (NextBackup) lets you back up and restore installed applications along with their associated components to /sdcard/NextTerm/Back-UP/.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = subTint
                                 )
@@ -449,7 +449,7 @@ fun WeaveScreen(
 
                         item {
                             WeaveGuideStepsCard(
-                                title = "How to Use BackUP",
+                                title = "How to Use Back-UP",
                                 subtitle = "Workflow for backing up, restoring, and managing app archives",
                                 icon = Icons.Filled.MenuBook,
                                 iconTint = ThreAccentOrange,
@@ -457,7 +457,7 @@ fun WeaveScreen(
                                 cardBorder = cardBorder,
                                 contentTint = contentTint,
                                 subTint = subTint,
-                                actionLabel = if (onOpenBackup != null) "Open BackUP" else null,
+                                actionLabel = if (onOpenBackup != null) "Open Back-UP" else null,
                                 onActionClick = onOpenBackup
                             )
                         }
@@ -872,7 +872,7 @@ private fun WeaveQuickActionsCard(
                 color = contentTint
             )
             Text(
-                text = "Jump straight into step-by-step guides or launch N-Term, BackUP, and Kieboard.",
+                text = "Jump straight into step-by-step guides or launch N-Term, Back-UP, and Kieboard.",
                 style = MaterialTheme.typography.bodySmall,
                 color = subTint
             )
@@ -906,7 +906,7 @@ private fun WeaveQuickActionsCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("BackUP", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Back-UP", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 OutlinedButton(
@@ -944,7 +944,7 @@ private fun WeaveQuickActionsCard(
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                         ) {
-                            Text("Open BackUP", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Open Back-UP", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     if (onOpenKieboard != null) {

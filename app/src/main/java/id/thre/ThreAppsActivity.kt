@@ -437,7 +437,7 @@ private fun MainThemeHomeScreen(
                                 modifier = Modifier.size(26.dp)
                             )
                             Text(
-                                text = "BackUP",
+                                text = "Back-UP",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = contentTint
