@@ -203,6 +203,18 @@ class KieboardView(context: Context) : View(context) {
                     requestLayout()
                     invalidate()
                 }
+                key.code == CODE_SHIFT -> {
+                    longPressHandled = true
+                    triggerKeyFeedback(true)
+                    val nextExtShift = !isExtShiftActive
+                    if (nextExtShift && !prefs.isExtraKeysEnabled) {
+                        prefs.isExtraKeysEnabled = true
+                    }
+                    if (nextExtShift && shiftState == 1) {
+                        shiftState = 0
+                    }
+                    toggleExtShift()
+                }
                 key.code == '.'.code -> {
                     longPressHandled = true
                     triggerKeyFeedback(true)
@@ -1511,6 +1523,18 @@ class KieboardView(context: Context) : View(context) {
                             else -> colorText
                         }
                         drawShiftIcon(canvas, k.bounds.centerX(), k.bounds.centerY(), density, shiftColor, shiftState)
+                        if (isExtShiftActive) {
+                            val padX = 2.5f * density
+                            val padY = 4f * density
+                            val ledRadius = 2.1f * density
+                            val ledCx = (k.bounds.right - padX) - (5.2f * density)
+                            val ledCy = (k.bounds.top + padY) + (5.2f * density)
+
+                            ledPaint.color = Color.parseColor("#00E676")
+                            ledPaint.setShadowLayer(4f * density, 0f, 0f, Color.parseColor("#00E676"))
+                            canvas.drawCircle(ledCx, ledCy, ledRadius * 1.15f, ledPaint)
+                            ledPaint.clearShadowLayer()
+                        }
                     }
 
                     k.code == CODE_SPACE -> {
@@ -1829,6 +1853,7 @@ class KieboardView(context: Context) : View(context) {
                     } else if (hit.styleType != 4 && (
                             hit.code == CODE_ENTER ||
                             hit.code == CODE_MODE_SYMBOLS ||
+                            hit.code == CODE_SHIFT ||
                                 hit.code == '.'.code ||
                                 hit.code == ','.code ||
                                 hit.popupChars != null ||
