@@ -347,7 +347,7 @@ fun KieboardScreen(
                                 .height(44.dp)
                         ) {
                             Text(
-                                text = "1. Enable IME",
+                                text = "Enable IME",
                                 color = primaryTint,
                                 fontWeight = FontWeight.Medium
                             )
@@ -368,7 +368,7 @@ fun KieboardScreen(
                                 .height(44.dp)
                         ) {
                             Text(
-                                text = "2. Select IME",
+                                text = "Select IME",
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -475,9 +475,9 @@ fun KieboardScreen(
                     titleColor = primaryTint
                 ) {
                     val bgOptions = listOf(
-                        KieboardPrefs.BG_DEFAULT to "Default / Color",
-                        KieboardPrefs.BG_WALLPAPER to "System Wallpaper",
-                        KieboardPrefs.BG_CUSTOM to "Custom Crop"
+                        KieboardPrefs.BG_DEFAULT to "Default",
+                        KieboardPrefs.BG_WALLPAPER to "Wallpaper",
+                        KieboardPrefs.BG_CUSTOM to "Custom"
                     )
 
                     Row(
