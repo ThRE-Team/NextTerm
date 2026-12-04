@@ -75,6 +75,18 @@
             android:icon="@mipmap/ic_kieboard_launcher"
             android:label="Crop Keyboard Background"
             android:exported="false" />
+        <activity
+            android:name="id.thre.LimitlessActivity"
+            android:icon="@mipmap/ic_limitless_launcher"
+            android:label="Limitless Addon"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+            </intent-filter>
+        </activity>
+
     </application>
 
 </manifest>

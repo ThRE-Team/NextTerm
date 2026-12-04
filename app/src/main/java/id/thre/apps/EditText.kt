@@ -769,7 +769,7 @@ fun EditTextScreen(
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     if (fieldValue.text.isEmpty()) {
                                         Text(
-                                            text = "Write or edit text / patch here...",
+                                            text = "what do you think?!",
                                             style = editorTextStyle.copy(color = subTextColor)
                                         )
                                     }
