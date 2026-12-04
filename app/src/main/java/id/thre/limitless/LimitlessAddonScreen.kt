@@ -1,5 +1,5 @@
 /*
- * NextTerm - Limitless Kernel Addon (S-OC & Identity)
+ * NextTerm - Limitless Kernel Addon (Identity & S-OC)
  * Copyright (C) 2026 ThRE Team
  */
 package id.thre.limitless
@@ -152,7 +152,7 @@ fun LimitlessAddonScreen(
             topBar = {
                 NextSimpleTopBar(
                     title = "Limitless Addon",
-                    subtitle = "Kernel S-OC & Identity Manager",
+                    subtitle = "Kernel Identity & S-OC Manager",
                     pillBorder = cardBorder,
                     onBack = onBack,
                     actions = {
@@ -232,249 +232,7 @@ fun LimitlessAddonScreen(
                     }
                 }
 
-                // Kartu 1: Limitless S-OC Manager
-                item {
-                    NextCard(
-                        cornerRadius = 20.dp,
-                        border = cardBorder,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Speed,
-                                        contentDescription = null,
-                                        tint = ThreAccentBlue
-                                    )
-                                    Column {
-                                        Text(
-                                            text = "Limitless S-OC",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = contentTint
-                                        )
-                                        Text(
-                                            text = if (socState.supported) {
-                                                val p = socState.currentProfile
-                                                "Active: ${p?.name ?: "Unknown"} (${p?.subtitle ?: "-"})"
-                                            } else {
-                                                "Not Support"
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = subTint
-                                        )
-                                    }
-                                }
-
-                                if (socState.currentLevel != null) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primaryContainer
-                                    ) {
-                                        Text(
-                                            text = "LVL ${socState.currentLevel}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                maxItemsInEachRow = 2
-                            ) {
-                                LimitlessSocEngine.presets.forEach { profile ->
-                                    val selected = socState.currentLevel == profile.level
-                                    val accent = when {
-                                        profile.level >= 3 -> Color(0xFFF01E1E)
-                                        profile.level > 0 -> ThreAccentBlue
-                                        profile.level == 0 -> ThreAccentMint
-                                        else -> ThreAccentOrange
-                                    }
-
-                                    Surface(
-                                        onClick = {
-                                            if (!socState.supported || isBusy) return@Surface
-                                            scope.launch {
-                                                isBusy = true
-                                                val res = LimitlessSocEngine.applySocLevel(context, profile.level)
-                                                isBusy = false
-                                                res.onSuccess { dmesgLog ->
-                                                    socState = socState.copy(
-                                                        currentLevel = profile.level,
-                                                        currentProfile = profile,
-                                                        savedBootLevel = profile.level,
-                                                        lastKernelLog = dmesgLog.ifBlank { socState.lastKernelLog }
-                                                    )
-                                                    Toast.makeText(
-                                                        context,
-                                                        "SpeedUP: ${profile.name} (level ${profile.level})",
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                }.onFailure { err ->
-                                                    Toast.makeText(
-                                                        context,
-                                                        err.message ?: "Failed to apply S-OC level",
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                }
-                                            }
-                                        },
-                                        enabled = socState.supported && !isBusy,
-                                        shape = RoundedCornerShape(14.dp),
-                                        border = if (selected) {
-                                            BorderStroke(1.5.dp, accent)
-                                        } else {
-                                            cardBorder ?: BorderStroke(
-                                                1.dp,
-                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                            )
-                                        },
-                                        color = if (selected) {
-                                            accent.copy(alpha = 0.16f)
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = profile.name,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = contentTint,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = profile.subtitle,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = subTint,
-                                                    maxLines = 1
-                                                )
-                                            }
-                                            Text(
-                                                text = "[${profile.level}]",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontFamily = FontFamily.Monospace,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (selected) accent else subTint
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (socState.lastKernelLog.isNotBlank()) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFF14171C),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = socState.lastKernelLog,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontSize = 11.sp
-                                        ),
-                                        color = ThreAccentMint,
-                                        modifier = Modifier.padding(10.dp)
-                                    )
-                                }
-                            }
-
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                            )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Auto Apply on Reboot",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = contentTint
-                                    )
-                                    Text(
-                                        text = if (socState.applyOnBoot) {
-                                            val target = socState.savedBootLevel ?: socState.currentLevel ?: 0
-                                            val p = LimitlessSocEngine.resolveProfile(target)
-                                            "Active: ${p.name} (level $target) via service.d"
-                                        } else {
-                                            "Restore selected S-OC level automatically after reboot"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = subTint
-                                    )
-                                }
-                                Switch(
-                                    checked = socState.applyOnBoot,
-                                    enabled = socState.supported && !isBusy,
-                                    onCheckedChange = { checked ->
-                                        val targetLevel = socState.currentLevel ?: socState.savedBootLevel ?: 0
-                                        scope.launch {
-                                            isBusy = true
-                                            val res = LimitlessSocEngine.setApplyOnBoot(context, checked, targetLevel)
-                                            isBusy = false
-                                            res.onSuccess {
-                                                socState = socState.copy(
-                                                    applyOnBoot = checked,
-                                                    savedBootLevel = targetLevel
-                                                )
-                                                Toast.makeText(
-                                                    context,
-                                                    if (checked) {
-                                                        "S-OC auto-boot enabled (level $targetLevel)"
-                                                    } else {
-                                                        "S-OC auto-boot disabled"
-                                                    },
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }.onFailure { err ->
-                                                Toast.makeText(
-                                                    context,
-                                                    err.message ?: "Failed to update boot script",
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Kartu 2: Limitless Identity
+                // Kartu 1: Limitless Identity
                 item {
                     NextCard(
                         cornerRadius = 20.dp,
@@ -718,6 +476,248 @@ fun LimitlessAddonScreen(
                                                 Toast.makeText(
                                                     context,
                                                     err.message ?: "Failed to update identity boot script",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Kartu 2: Limitless S-OC Manager
+                item {
+                    NextCard(
+                        cornerRadius = 20.dp,
+                        border = cardBorder,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Speed,
+                                        contentDescription = null,
+                                        tint = ThreAccentBlue
+                                    )
+                                    Column {
+                                        Text(
+                                            text = "Limitless S-OC",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = contentTint
+                                        )
+                                        Text(
+                                            text = if (socState.supported) {
+                                                val p = socState.currentProfile
+                                                "Active: ${p?.name ?: "Unknown"} (${p?.subtitle ?: "-"})"
+                                            } else {
+                                                "Not Support"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = subTint
+                                        )
+                                    }
+                                }
+
+                                if (socState.currentLevel != null) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer
+                                    ) {
+                                        Text(
+                                            text = "LVL ${socState.currentLevel}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                maxItemsInEachRow = 2
+                            ) {
+                                LimitlessSocEngine.presets.forEach { profile ->
+                                    val selected = socState.currentLevel == profile.level
+                                    val accent = when {
+                                        profile.level >= 3 -> Color(0xFFF01E1E)
+                                        profile.level > 0 -> ThreAccentBlue
+                                        profile.level == 0 -> ThreAccentMint
+                                        else -> ThreAccentOrange
+                                    }
+
+                                    Surface(
+                                        onClick = {
+                                            if (!socState.supported || isBusy) return@Surface
+                                            scope.launch {
+                                                isBusy = true
+                                                val res = LimitlessSocEngine.applySocLevel(context, profile.level)
+                                                isBusy = false
+                                                res.onSuccess { dmesgLog ->
+                                                    socState = socState.copy(
+                                                        currentLevel = profile.level,
+                                                        currentProfile = profile,
+                                                        savedBootLevel = profile.level,
+                                                        lastKernelLog = dmesgLog.ifBlank { socState.lastKernelLog }
+                                                    )
+                                                    Toast.makeText(
+                                                        context,
+                                                        "SpeedUP: ${profile.name} (level ${profile.level})",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }.onFailure { err ->
+                                                    Toast.makeText(
+                                                        context,
+                                                        err.message ?: "Failed to apply S-OC level",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                        },
+                                        enabled = socState.supported && !isBusy,
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = if (selected) {
+                                            BorderStroke(1.5.dp, accent)
+                                        } else {
+                                            cardBorder ?: BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                            )
+                                        },
+                                        color = if (selected) {
+                                            accent.copy(alpha = 0.16f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = profile.name,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = contentTint,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = profile.subtitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = subTint,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            Text(
+                                                text = "[${profile.level}]",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (selected) accent else subTint
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (socState.lastKernelLog.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFF14171C),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = socState.lastKernelLog,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.sp
+                                        ),
+                                        color = ThreAccentMint,
+                                        modifier = Modifier.padding(10.dp)
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Auto Apply on Reboot",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = contentTint
+                                    )
+                                    Text(
+                                        text = if (socState.applyOnBoot) {
+                                            val target = socState.savedBootLevel ?: socState.currentLevel ?: 0
+                                            val p = LimitlessSocEngine.resolveProfile(target)
+                                            "Active: ${p.name} (level $target) via service.d"
+                                        } else {
+                                            "Restore selected S-OC level automatically after reboot"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = subTint
+                                    )
+                                }
+                                Switch(
+                                    checked = socState.applyOnBoot,
+                                    enabled = socState.supported && !isBusy,
+                                    onCheckedChange = { checked ->
+                                        val targetLevel = socState.currentLevel ?: socState.savedBootLevel ?: 0
+                                        scope.launch {
+                                            isBusy = true
+                                            val res = LimitlessSocEngine.setApplyOnBoot(context, checked, targetLevel)
+                                            isBusy = false
+                                            res.onSuccess {
+                                                socState = socState.copy(
+                                                    applyOnBoot = checked,
+                                                    savedBootLevel = targetLevel
+                                                )
+                                                Toast.makeText(
+                                                    context,
+                                                    if (checked) {
+                                                        "S-OC auto-boot enabled (level $targetLevel)"
+                                                    } else {
+                                                        "S-OC auto-boot disabled"
+                                                    },
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }.onFailure { err ->
+                                                Toast.makeText(
+                                                    context,
+                                                    err.message ?: "Failed to update boot script",
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                             }
