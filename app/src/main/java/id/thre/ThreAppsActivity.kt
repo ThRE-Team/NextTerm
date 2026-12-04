@@ -1,12 +1,15 @@
 /*
- * NextTerm - ThRE Apps Host Activity
- * Copyright (C) 2026 ThRE Team
+ *  NextTerm - ThRE Apps Host Launcher Activity
+ *  Copyright (C) 2026 ThRE Team
  */
 package id.thre
 
-import android.app.Activity
+import android.app.Activity as AndroidActivity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -18,7 +21,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,16 +40,38 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.contentColorFor
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -43,22 +79,31 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import id.thre.apps.EditTextScreen
 import id.thre.apps.NextBackupScreen
+import id.thre.apps.WeaveScreen
+import id.thre.kieboard.KieboardScreen
 import id.thre.term.NTermScreenStandalone
-import id.thre.ui.AboutDialog
 import id.thre.ui.EnjoyCustomizationSection
 import id.thre.ui.EnjoyTheme
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
+import id.thre.ui.ThreAccentBlue
+import id.thre.ui.ThreAccentMint
+import id.thre.ui.ThreAccentOrange
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-private enum class ScreenRoute {
+private enum class LauncherRoute {
     HOME,
     TERMINAL,
-    BACKUP
+    BACKUP,
+    KIEBOARD,
+    EDITOR,
+    WEAVE
 }
 
 class Activity : ComponentActivity() {
@@ -71,29 +116,53 @@ class Activity : ComponentActivity() {
 
         setContent {
             EnjoyTheme {
-                var currentRoute by remember { mutableStateOf(ScreenRoute.HOME) }
+                var currentRoute by remember { mutableStateOf(LauncherRoute.HOME) }
 
-                BackHandler(enabled = currentRoute != ScreenRoute.HOME) {
-                    currentRoute = ScreenRoute.HOME
+                BackHandler(enabled = currentRoute != LauncherRoute.HOME) {
+                    currentRoute = LauncherRoute.HOME
                 }
 
                 when (currentRoute) {
-                    ScreenRoute.HOME -> {
-                        MainThemeHomeScreen(
-                            onOpenTerminal = { currentRoute = ScreenRoute.TERMINAL },
-                            onOpenBackup = { currentRoute = ScreenRoute.BACKUP }
+                    LauncherRoute.HOME -> {
+                        MainLauncherHomeScreen(
+                            onOpenTerminal = { currentRoute = LauncherRoute.TERMINAL },
+                            onOpenBackup = { currentRoute = LauncherRoute.BACKUP },
+                            onOpenKieboard = { currentRoute = LauncherRoute.KIEBOARD },
+                            onOpenEditor = { currentRoute = LauncherRoute.EDITOR },
+                            onOpenWeave = { currentRoute = LauncherRoute.WEAVE }
                         )
                     }
 
-                    ScreenRoute.TERMINAL -> {
+                    LauncherRoute.TERMINAL -> {
                         NTermScreenStandalone(
-                            onBack = { currentRoute = ScreenRoute.HOME }
+                            onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
 
-                    ScreenRoute.BACKUP -> {
+                    LauncherRoute.BACKUP -> {
                         NextBackupScreen(
-                            onBack = { currentRoute = ScreenRoute.HOME }
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.KIEBOARD -> {
+                        KieboardScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.EDITOR -> {
+                        EditTextScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.WEAVE -> {
+                        WeaveScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME },
+                            onOpenTerminal = { currentRoute = LauncherRoute.TERMINAL },
+                            onOpenBackup = { currentRoute = LauncherRoute.BACKUP },
+                            onOpenKieboard = { currentRoute = LauncherRoute.KIEBOARD }
                         )
                     }
                 }
@@ -102,43 +171,11 @@ class Activity : ComponentActivity() {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-private fun resolveTagCommitVersion(context: Context): String {
-    val resId = context.resources.getIdentifier("thre_version_label", "string", context.packageName)
-    if (resId != 0) {
-        val fromRes = runCatching { context.getString(resId) }.getOrNull()
-        if (!fromRes.isNullOrBlank()) return fromRes
-    }
-
-    val buildConfigTag = runCatching {
-        val clazz = Class.forName("${context.packageName}.BuildConfig")
-        clazz.getField("GIT_TAG_COMMIT").get(null) as? String
-    }.getOrNull()?.takeIf { it.isNotBlank() }
-
-    if (buildConfigTag != null) return buildConfigTag
-
-    return runCatching {
-        @Suppress("DEPRECATION")
-        val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-        val vName = pInfo.versionName ?: "1.0"
-        @Suppress("DEPRECATION")
-        val vCode = pInfo.longVersionCode
-        "$vName ($vCode)"
-    }.getOrDefault("1.0")
-}
-
 private fun executeRootReboot(reason: String?): Boolean {
-    val cmd = if (reason.isNullOrEmpty()) {
-        "svc power reboot || reboot"
-    } else if (reason == "soft-reboot") {
-        "setprop ctl.restart surfaceflinger; setprop ctl.restart zygote"
-    } else {
-        "svc power reboot $reason || reboot $reason"
+    val cmd = when {
+        reason.isNullOrEmpty() -> "svc power reboot || reboot"
+        reason == "soft-reboot" -> "setprop ctl.restart surfaceflinger; setprop ctl.restart zygote"
+        else -> "svc power reboot $reason || reboot $reason"
     }
     return runCatching {
         val proc = ProcessBuilder("su", "-c", cmd).start()
@@ -148,7 +185,7 @@ private fun executeRootReboot(reason: String?): Boolean {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainHomeTopBar(
+private fun MainLauncherTopBar(
     versionSubtitle: String,
     pillBorder: BorderStroke?,
     onMinimizeClick: () -> Unit,
@@ -157,6 +194,7 @@ private fun MainHomeTopBar(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val config = rememberNextVisualConfig()
+
     val pillColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity)
     val pillContentColor = if (config.hasCustomBg) {
         Color.White
@@ -177,9 +215,7 @@ private fun MainHomeTopBar(
             val density = LocalDensity.current
             var textBlockHeightDp by remember { mutableStateOf(36.dp) }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
                     painter = painterResource(id = logoResId),
                     contentDescription = "NextTerm Logo",
@@ -195,7 +231,7 @@ private fun MainHomeTopBar(
                     }
                 ) {
                     Text(
-                        text = "N-Term",
+                        text = "NextTerm",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
@@ -330,15 +366,30 @@ private fun MainHomeTopBar(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainThemeHomeScreen(
+private fun MainLauncherHomeScreen(
     onOpenTerminal: () -> Unit,
-    onOpenBackup: () -> Unit
+    onOpenBackup: () -> Unit,
+    onOpenKieboard: () -> Unit,
+    onOpenEditor: () -> Unit,
+    onOpenWeave: () -> Unit
 ) {
     val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
-    val versionTag = remember(context) { resolveTagCommitVersion(context) }
+    val activity = remember(context) { context.findHostActivity() }
+    val versionTag = remember(context) { resolveLauncherVersionTag(context) }
+
+    val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
+    var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
+
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            if (key == "enable_amoled") {
+                amoledEnabled = sp.getBoolean("enable_amoled", false)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     val cardBorder = rememberNextBorder()
     val visualConfig = rememberNextVisualConfig()
@@ -353,19 +404,11 @@ private fun MainThemeHomeScreen(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    var showAboutDialog by remember { mutableStateOf(false) }
-    if (showAboutDialog) {
-        AboutDialog(
-            onOpenBackup = onOpenBackup,
-            dismiss = { showAboutDialog = false }
-        )
-    }
-
     NextBackgroundBox { bgConfig ->
         Scaffold(
             containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
-                MainHomeTopBar(
+                MainLauncherTopBar(
                     versionSubtitle = versionTag,
                     pillBorder = cardBorder,
                     onMinimizeClick = { activity?.moveTaskToBack(true) },
@@ -380,77 +423,69 @@ private fun MainThemeHomeScreen(
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Baris 1: N-Term & Back-UP
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    NextCard(
-                        cornerRadius = 20.dp,
-                        border = cardBorder,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable(onClick = onOpenTerminal)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Terminal,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(26.dp)
-                            )
-                            Text(
-                                text = "N-Term",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = contentTint
-                            )
-                            Text(
-                                text = "Root shell with split FM",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = subTint
-                            )
-                        }
-                    }
+                    LauncherModuleCard(
+                        title = "N-Term",
+                        subtitle = "Root shell & split FM",
+                        icon = Icons.Filled.Terminal,
+                        iconTint = ThreAccentBlue,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenTerminal,
+                        modifier = Modifier.weight(1f)
+                    )
 
-                    NextCard(
-                        cornerRadius = 20.dp,
-                        border = cardBorder,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable(onClick = onOpenBackup)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Archive,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(26.dp)
-                            )
-                            Text(
-                                text = "Back-UP",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = contentTint
-                            )
-                            Text(
-                                text = "App backup tool",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = subTint
-                            )
-                        }
-                    }
+                    LauncherModuleCard(
+                        title = "Back-UP",
+                        subtitle = "App & data backup",
+                        icon = Icons.Filled.Archive,
+                        iconTint = ThreAccentOrange,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenBackup,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
+                // Baris 2: Kieboard & EditText
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    LauncherModuleCard(
+                        title = "Kieboard",
+                        subtitle = "IME & extra keys",
+                        icon = Icons.Filled.Keyboard,
+                        iconTint = ThreAccentMint,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenKieboard,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    LauncherModuleCard(
+                        title = "EditText",
+                        subtitle = "Root text & patch editor",
+                        icon = Icons.Filled.EditNote,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenEditor,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Kartu Pengaturan Tema EnjoyTheme dengan ikon tap Mode AMOLED di sebelah judul
                 NextCard(
                     cornerRadius = 20.dp,
                     border = cardBorder,
@@ -463,20 +498,46 @@ private fun MainThemeHomeScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Palette,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "Theme & Appearance",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = contentTint
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Palette,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "Theme & Appearance",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = contentTint
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    val nextState = !amoledEnabled
+                                    amoledEnabled = nextState
+                                    prefs.edit { putBoolean("enable_amoled", nextState) }
+                                },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Contrast,
+                                    contentDescription = "Toggle AMOLED Mode",
+                                    tint = if (amoledEnabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        subTint
+                                    },
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
 
                         HorizontalDivider(
@@ -487,6 +548,7 @@ private fun MainThemeHomeScreen(
                     }
                 }
 
+                // Pill linex Project sebagai pintu masuk ke Weave
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -494,7 +556,7 @@ private fun MainThemeHomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        onClick = { showAboutDialog = true },
+                        onClick = onOpenWeave,
                         shape = CircleShape,
                         border = cardBorder,
                         color = if (bgConfig.hasCustomBg) {
@@ -515,4 +577,89 @@ private fun MainThemeHomeScreen(
             }
         }
     }
+}
+
+@Composable
+private fun LauncherModuleCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconTint: Color,
+    cardBorder: BorderStroke?,
+    contentTint: Color,
+    subTint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    NextCard(
+        cornerRadius = 20.dp,
+        border = cardBorder,
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(26.dp)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = contentTint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = subTint,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/**
+ * Helper opsional jika ingin membuka Activity terpisah lewat Intent standar Android.
+ */
+fun launchModuleActivity(context: Context, targetClass: Class<out AndroidActivity>) {
+    val intent = Intent(context, targetClass).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(intent)
+}
+
+private tailrec fun Context.findHostActivity(): AndroidActivity? = when (this) {
+    is AndroidActivity -> this
+    is ContextWrapper -> baseContext.findHostActivity()
+    else -> null
+}
+
+private fun resolveLauncherVersionTag(context: Context): String {
+    val gitTag = runCatching {
+        val cls = Class.forName("${context.packageName}.BuildConfig")
+        cls.getField("GIT_TAG_COMMIT").get(null) as? String
+    }.getOrNull()
+    if (!gitTag.isNullOrBlank()) return gitTag
+
+    val pkg = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(0L)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+    }.getOrNull()
+    return pkg?.versionName?.takeIf { it.isNotBlank() } ?: ""
 }
