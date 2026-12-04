@@ -3,6 +3,7 @@ name: Build ThRE Apps
 on:
   push:
     branches: [ main ]
+    tags: [ '*' ]
     paths:
       - 'app/**'
       - 'gradle/**'
@@ -20,11 +21,27 @@ on:
         options:
           - release
           - debug
+      sign_mode:
+        description: 'Mode Signing APK'
+        required: true
+        type: choice
+        default: 'default'
+        options:
+          - default
+          - v2_only
+          - unsigned
+      create_release:
+        description: 'GitHub Release'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -43,46 +60,120 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Resolve Version Metadata (Tag & Commit)
+        id: meta
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            RAW_TAG="${{ github.ref_name }}"
+          else
+            RAW_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "untagged")
+          fi
+          SAFE_TAG=$(echo "$RAW_TAG" | sed 's/[^a-zA-Z0-9._-]/-/g')
+          SHORT_COMMIT=$(git rev-parse --short HEAD)
+          BASE_NAME="N-Term_${SAFE_TAG}_${SHORT_COMMIT}"
+
+          echo "tag=$SAFE_TAG" >> "$GITHUB_OUTPUT"
+          echo "commit=$SHORT_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "base_name=$BASE_NAME" >> "$GITHUB_OUTPUT"
+          echo "Resolved Base Name: $BASE_NAME"
+
       - name: Build ThRE Apps APK
         run: |
           if [ ! -f "./gradlew" ]; then
             gradle wrapper --gradle-version 8.9
           fi
           chmod +x gradlew
-          echo "Git Tag/Commit: $(git describe --tags --always 2>/dev/null || echo 'unknown')"
+          echo "Git Tag/Commit: ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.commit }})"
           if [ "${{ github.event.inputs.build_type }}" = "debug" ]; then
             ./gradlew assembleDebug
           else
             ./gradlew assembleRelease
           fi
 
-      - name: Sign Release APK (Opsional jika Secrets tersedia)
-        if: ${{ github.event.inputs.build_type != 'debug' }}
+      - name: Sign & Package APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          BASE_NAME: ${{ steps.meta.outputs.base_name }}
+          BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
+          SIGN_MODE: ${{ github.event.inputs.sign_mode || 'default' }}
         run: |
-          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*-unsigned.apk" | head -n 1)
-          if [ -n "$UNSIGNED_APK" ] && [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
-            BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
-            "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED_APK" aligned.apk
-            "$BUILD_TOOLS/apksigner" sign \
-              --ks release.keystore \
-              --ks-pass env:KEYSTORE_PASSWORD \
-              --ks-key-pass env:KEY_PASSWORD \
-              --key-alias "$KEY_ALIAS" \
-              --out "app/build/outputs/apk/release/NextTerm-id.thre-signed.apk" \
-              aligned.apk
+          trap 'rm -f aligned.apk release.keystore "dist/${BASE_NAME}.apk.idsig"' EXIT
+          mkdir -p dist
+
+          if [ "$BUILD_TYPE" = "debug" ]; then
+            DEBUG_APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+            if [ -z "$DEBUG_APK" ]; then
+              echo "Debug APK not found!"
+              exit 1
+            fi
+            cp "$DEBUG_APK" "dist/${BASE_NAME}-debug.apk"
+          else
+            TARGET_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+            if [ -z "$TARGET_APK" ]; then
+              echo "Release APK not found!"
+              exit 1
+            fi
+
+            if [ "$SIGN_MODE" = "unsigned" ]; then
+              echo "Sign mode set to 'unsigned'. Packaging unsigned APK."
+              cp "$TARGET_APK" "dist/${BASE_NAME}-unsigned.apk"
+            elif [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+              echo "::warning::Secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, atau KEY_ALIAS kosong. Fallback ke unsigned APK."
+              cp "$TARGET_APK" "dist/${BASE_NAME}-unsigned.apk"
+            else
+              export EFFECTIVE_KEY_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+              BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+
+              SIGN_FLAGS=()
+              if [ "$SIGN_MODE" = "v2_only" ]; then
+                SIGN_FLAGS+=(
+                  --v1-signing-enabled false
+                  --v2-signing-enabled true
+                  --v3-signing-enabled false
+                  --v4-signing-enabled false
+                )
+              fi
+
+              if (
+                set -e
+                printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > release.keystore
+                "$BUILD_TOOLS/zipalign" -v -p 4 "$TARGET_APK" aligned.apk
+                "$BUILD_TOOLS/apksigner" sign \
+                  --ks release.keystore \
+                  --ks-pass env:KEYSTORE_PASSWORD \
+                  --key-pass env:EFFECTIVE_KEY_PASS \
+                  --ks-key-alias "$KEY_ALIAS" \
+                  "${SIGN_FLAGS[@]}" \
+                  --out "dist/${BASE_NAME}.apk" \
+                  aligned.apk
+                "$BUILD_TOOLS/apksigner" verify --verbose "dist/${BASE_NAME}.apk"
+              ); then
+                echo "APK signed successfully (mode: $SIGN_MODE)."
+              else
+                echo "::warning::Signing gagal (cek kembali keystore, password, atau alias di Secrets). Fallback ke unsigned APK."
+                rm -f "dist/${BASE_NAME}.apk"
+                cp "$TARGET_APK" "dist/${BASE_NAME}-unsigned.apk"
+              fi
+            fi
           fi
+
+          ls -lh dist/
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NTerm3
-          path: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/apk/debug/*.apk
+          name: ${{ steps.meta.outputs.base_name }}
+          path: dist/*.apk
           if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: ${{ (startsWith(github.ref, 'refs/tags/') || github.event.inputs.create_release == 'true') && github.event.inputs.build_type != 'debug' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('{0}-{1}', steps.meta.outputs.tag, steps.meta.outputs.commit) }}
+          name: "NextTerm ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.commit }})"
+          generate_release_notes: true
+          files: dist/*.apk
