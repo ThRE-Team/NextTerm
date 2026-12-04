@@ -16,7 +16,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -38,6 +37,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.FormatIndentDecrease
+import androidx.compose.material.icons.automirrored.filled.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.WrapText
@@ -906,6 +907,28 @@ fun EditTextScreen(
                                 )
                             }
 
+                            IconButton(
+                                onClick = { updateTextWithHistory(applyBlockIndent(fieldValue)) },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.FormatIndentIncrease,
+                                    contentDescription = "Indent (Tab)",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
+                            IconButton(
+                                onClick = { updateTextWithHistory(applyBlockOutdent(fieldValue)) },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.FormatIndentDecrease,
+                                    contentDescription = "Outdent (Shift+Tab)",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
                             Box {
                                 Box(
                                     contentAlignment = Alignment.Center,
@@ -997,28 +1020,6 @@ fun EditTextScreen(
                                             }
                                         )
                                     }
-                                }
-                            }
-
-                            // Tab & <-Tab placed right next to SelectAll
-                            listOf(
-                                "Tab" to { applyBlockIndent(fieldValue) },
-                                "<-Tab" to { applyBlockOutdent(fieldValue) }
-                            ).forEach { (tabLabel, transform) ->
-                                TextButton(
-                                    onClick = { updateTextWithHistory(transform()) },
-                                    modifier = Modifier.height(36.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                                ) {
-                                    Text(
-                                        text = tabLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontFamily = FontFamily.Default,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = textColor,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
                                 }
                             }
 
