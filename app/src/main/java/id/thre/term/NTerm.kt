@@ -91,6 +91,9 @@ import id.thre.apps.EditTextScreen
 import id.thre.apps.NextAudioController
 import id.thre.apps.NextExpandedAudioPlayer
 import id.thre.apps.NextTabMiniAudioControl
+import id.thre.apps.NextExpandedMediaPlayer
+import id.thre.apps.NextMediaController
+import id.thre.apps.NextTabMiniMediaControl
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
 import id.thre.ui.NextSimpleTopBar
@@ -125,9 +128,8 @@ fun NTermScreen(onBack: (() -> Unit)? = null) {
 @Composable
 fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
     var editingEntry by remember { mutableStateOf<NextTermFmEntry?>(null) }
-    val audioController = remember { NextAudioController() }
-    var isAudioExpanded by remember { mutableStateOf(true) }
-
+    val mediaController = remember { NextMediaController() }
+    var isMediaExpanded by remember { mutableStateOf(true) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -570,7 +572,7 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
         startShellSession(sessions.first(), autoSu, true, false)
 
         onDispose {
-            audioController.stopAndClose()
+            mediaController.stopAndClose()
             sessions.forEach { s ->
                 s.isDisposed = true
                 stopShellSession(s)
@@ -1277,8 +1279,8 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
                     ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Multi-Session Tabs Row + Mini Audio Control
-                if (sessions.size > 1 || audioController.isVisible) {
+                // Multi-Session Tabs Row + Mini Media Control
+                if (sessions.size > 1 || mediaController.isVisible) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
@@ -1367,17 +1369,17 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
                             Spacer(Modifier.weight(1f))
                         }
 
-                        if (audioController.isVisible) {
+                        if (mediaController.isVisible) {
                             if (sessions.size > 1) {
                                 Spacer(Modifier.width(8.dp))
                             }
-                            NextTabMiniAudioControl(
-                                controller = audioController,
-                                isExpanded = isAudioExpanded,
-                                onToggleExpand = { isAudioExpanded = !isAudioExpanded },
+                            NextTabMiniMediaControl(
+                                controller = mediaController,
+                                isExpanded = isMediaExpanded,
+                                onToggleExpand = { isMediaExpanded = !isMediaExpanded },
                                 onStop = {
-                                    audioController.stopAndClose()
-                                    isAudioExpanded = true
+                                    mediaController.stopAndClose()
+                                    isMediaExpanded = true
                                 },
                                 border = effectiveMenuBorder,
                                 containerColor = miniAudioBgColor,
@@ -1596,9 +1598,9 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
                         onEditTextFile = { entry -> editingEntry = entry },
                         onExecuteEntry = { entry -> executeFmEntry(activeSession, entry) },
                         onOpenWithSystem = { file -> openFileWithSystem(activeSession, file) },
-                        onPlayAudio = { entry ->
-                            isAudioExpanded = true
-                            audioController.playFromTarget(entry.fullPath)
+                        onPlayMedia = { entry ->
+                            isMediaExpanded = true
+                            mediaController.playFromTarget(entry.fullPath)
                         },
                         onRequestRename = { entry -> renameTarget = entry },
                         onRequestDelete = { entry -> deleteTarget = entry },
@@ -1666,10 +1668,10 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
                     }
                 }
 
-                // Expanded Audio Player Panel above Bottom Action Bar
-                NextExpandedAudioPlayer(
-                    controller = audioController,
-                    isExpanded = isAudioExpanded,
+                // Expanded Media Player Panel above Bottom Action Bar
+                NextExpandedMediaPlayer(
+                    controller = mediaController,
+                    isExpanded = isMediaExpanded,
                     cardBorder = cardBorder,
                     menuBorder = effectiveMenuBorder,
                     containerColor = expandedAudioBgColor,
