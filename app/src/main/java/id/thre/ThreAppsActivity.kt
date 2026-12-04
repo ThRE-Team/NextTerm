@@ -1,13 +1,12 @@
 /*
- *  NextTerm - ThRE Apps Host Launcher Activity
- *  Copyright (C) 2026 ThRE Team
+ * NextTerm - ThRE Apps Host Activity
+ * Copyright (C) 2026 ThRE Team
  */
 package id.thre
 
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -25,10 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Remove
@@ -39,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -47,18 +43,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import id.thre.apps.EditTextScreen
 import id.thre.apps.NextBackupScreen
-import id.thre.apps.WeaveActivity
-import id.thre.kieboard.KieboardScreen
 import id.thre.term.NTermScreenStandalone
+import id.thre.ui.AboutDialog
 import id.thre.ui.EnjoyCustomizationSection
 import id.thre.ui.EnjoyTheme
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
-import id.thre.ui.ThreAccentBlue
-import id.thre.ui.ThreAccentMint
-import id.thre.ui.ThreAccentOrange
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
 import kotlinx.coroutines.Dispatchers
@@ -67,9 +58,7 @@ import kotlinx.coroutines.launch
 private enum class ScreenRoute {
     HOME,
     TERMINAL,
-    BACKUP,
-    KIEBOARD,
-    EDITTEXT
+    BACKUP
 }
 
 class Activity : ComponentActivity() {
@@ -92,9 +81,7 @@ class Activity : ComponentActivity() {
                     ScreenRoute.HOME -> {
                         MainThemeHomeScreen(
                             onOpenTerminal = { currentRoute = ScreenRoute.TERMINAL },
-                            onOpenBackup = { currentRoute = ScreenRoute.BACKUP },
-                            onOpenKieboard = { currentRoute = ScreenRoute.KIEBOARD },
-                            onOpenEditText = { currentRoute = ScreenRoute.EDITTEXT }
+                            onOpenBackup = { currentRoute = ScreenRoute.BACKUP }
                         )
                     }
 
@@ -106,18 +93,6 @@ class Activity : ComponentActivity() {
 
                     ScreenRoute.BACKUP -> {
                         NextBackupScreen(
-                            onBack = { currentRoute = ScreenRoute.HOME }
-                        )
-                    }
-
-                    ScreenRoute.KIEBOARD -> {
-                        KieboardScreen(
-                            onBack = { currentRoute = ScreenRoute.HOME }
-                        )
-                    }
-
-                    ScreenRoute.EDITTEXT -> {
-                        EditTextScreen(
                             onBack = { currentRoute = ScreenRoute.HOME }
                         )
                     }
@@ -220,7 +195,7 @@ private fun MainHomeTopBar(
                     }
                 ) {
                     Text(
-                        text = "NextTerm",
+                        text = "N-Term",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
@@ -355,61 +330,11 @@ private fun MainHomeTopBar(
     )
 }
 
-@Composable
-private fun ModuleGridCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    iconTint: Color,
-    contentTint: Color,
-    subTint: Color,
-    cardBorder: BorderStroke?,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    NextCard(
-        cornerRadius = 20.dp,
-        border = cardBorder,
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(26.dp)
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = contentTint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = subTint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainThemeHomeScreen(
     onOpenTerminal: () -> Unit,
-    onOpenBackup: () -> Unit,
-    onOpenKieboard: () -> Unit,
-    onOpenEditText: () -> Unit
+    onOpenBackup: () -> Unit
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -426,6 +351,14 @@ private fun MainThemeHomeScreen(
         Color.White.copy(alpha = 0.78f)
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    var showAboutDialog by remember { mutableStateOf(false) }
+    if (showAboutDialog) {
+        AboutDialog(
+            onOpenBackup = onOpenBackup,
+            dismiss = { showAboutDialog = false }
+        )
     }
 
     NextBackgroundBox { bgConfig ->
@@ -449,64 +382,73 @@ private fun MainThemeHomeScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Baris 1: N-Term & Back-UP
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    ModuleGridCard(
-                        title = "N-Term",
-                        subtitle = "Root shell & split FM",
-                        icon = Icons.Filled.Terminal,
-                        iconTint = ThreAccentBlue,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        cardBorder = cardBorder,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenTerminal
-                    )
+                    NextCard(
+                        cornerRadius = 20.dp,
+                        border = cardBorder,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(onClick = onOpenTerminal)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Terminal,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Text(
+                                text = "N-Term",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = contentTint
+                            )
+                            Text(
+                                text = "Root shell with split FM",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = subTint
+                            )
+                        }
+                    }
 
-                    ModuleGridCard(
-                        title = "Back-UP",
-                        subtitle = "App & data backup",
-                        icon = Icons.Filled.Archive,
-                        iconTint = ThreAccentOrange,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        cardBorder = cardBorder,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenBackup
-                    )
-                }
-
-                // Baris 2: Kieboard & EditText
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    ModuleGridCard(
-                        title = "Kieboard",
-                        subtitle = "IME & extra keys",
-                        icon = Icons.Filled.Keyboard,
-                        iconTint = ThreAccentMint,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        cardBorder = cardBorder,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenKieboard
-                    )
-
-                    ModuleGridCard(
-                        title = "EditText",
-                        subtitle = "Root text & patch editor",
-                        icon = Icons.AutoMirrored.Filled.Notes,
-                        iconTint = ThreAccentBlue,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        cardBorder = cardBorder,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenEditText
-                    )
+                    NextCard(
+                        cornerRadius = 20.dp,
+                        border = cardBorder,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(onClick = onOpenBackup)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Archive,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Text(
+                                text = "Back-UP",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = contentTint
+                            )
+                            Text(
+                                text = "App backup tool",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = subTint
+                            )
+                        }
+                    }
                 }
 
                 NextCard(
@@ -552,9 +494,7 @@ private fun MainThemeHomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        onClick = {
-                            context.startActivity(Intent(context, WeaveActivity::class.java))
-                        },
+                        onClick = { showAboutDialog = true },
                         shape = CircleShape,
                         border = cardBorder,
                         color = if (bgConfig.hasCustomBg) {
