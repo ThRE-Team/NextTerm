@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
+import id.thre.ui.NextSimpleTopBar
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
 import kotlinx.coroutines.Dispatchers
@@ -608,34 +609,11 @@ fun EditTextScreen(
                 MaterialTheme.colorScheme.background
             },
             topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = if (isDirty) "$fileName *" else fileName,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (subtitleText.isNotEmpty()) {
-                                Text(
-                                    text = subtitleText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = subTextColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = { handleBackPress() }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back"
-                            )
-                        }
-                    },
+                NextSimpleTopBar(
+                    title = if (isDirty) "$fileName *" else fileName,
+                    subtitle = subtitleText,
+                    pillBorder = cardBorder,
+                    onBack = { handleBackPress() },
                     actions = {
                         IconButton(
                             onClick = {
@@ -657,7 +635,7 @@ fun EditTextScreen(
                                 modifier = Modifier.size(19.dp)
                             )
                         }
-
+    
                         IconButton(
                             onClick = { saveFile() },
                             modifier = Modifier.size(38.dp)
@@ -673,14 +651,7 @@ fun EditTextScreen(
                                 modifier = Modifier.size(19.dp)
                             )
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
-                    ),
-                    windowInsets = WindowInsets.safeDrawing.only(
-                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal
-                    )
+                    }
                 )
             },
             contentWindowInsets = WindowInsets.safeDrawing.only(
