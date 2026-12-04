@@ -88,9 +88,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import id.thre.apps.EditTextScreen
-import id.thre.apps.NextAudioController
-import id.thre.apps.NextExpandedAudioPlayer
-import id.thre.apps.NextTabMiniAudioControl
 import id.thre.apps.NextExpandedMediaPlayer
 import id.thre.apps.NextMediaController
 import id.thre.apps.NextTabMiniMediaControl
