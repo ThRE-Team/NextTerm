@@ -5,9 +5,12 @@
 package id.thre.apps
 
 import android.media.MediaPlayer
+import android.os.Build
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +29,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -112,6 +116,10 @@ class NextMediaController {
         private set
     var isCurrentVideo by mutableStateOf(false)
         private set
+    var videoWidth by mutableIntStateOf(0)
+        private set
+    var videoHeight by mutableIntStateOf(0)
+        private set
     var errorMessage by mutableStateOf<String?>(null)
         private set
 
@@ -126,6 +134,12 @@ class NextMediaController {
         val mp = mediaPlayer ?: return
         try {
             mp.setDisplay(holder)
+            if (holder != null && isCurrentVideo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val cur = runCatching { mp.currentPosition }.getOrDefault(positionMs)
+                if (cur > 0) {
+                    mp.seekTo(cur.toLong(), MediaPlayer.SEEK_CLOSEST)
+                }
+            }
         } catch (_: Exception) {
         }
     }
@@ -158,6 +172,8 @@ class NextMediaController {
         }
         currentIndex = index
         errorMessage = null
+        videoWidth = 0
+        videoHeight = 0
         val file = playlist[index]
         val videoMode = isSupportedVideoFile(file.name)
         isCurrentVideo = videoMode
@@ -170,10 +186,20 @@ class NextMediaController {
             } else {
                 mp.setDisplay(null)
             }
+            mp.setOnVideoSizeChangedListener { _, width, height ->
+                if (width > 0 && height > 0) {
+                    videoWidth = width
+                    videoHeight = height
+                }
+            }
             mp.setDataSource(file.absolutePath)
             mp.setOnPreparedListener { player ->
                 durationMs = player.duration.coerceAtLeast(0)
                 positionMs = 0
+                if (player.videoWidth > 0 && player.videoHeight > 0) {
+                    videoWidth = player.videoWidth
+                    videoHeight = player.videoHeight
+                }
                 player.start()
                 isPlaying = true
             }
@@ -234,7 +260,11 @@ class NextMediaController {
         val mp = mediaPlayer ?: return
         try {
             val clamped = ms.coerceIn(0, durationMs.coerceAtLeast(0))
-            mp.seekTo(clamped)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                mp.seekTo(clamped.toLong(), MediaPlayer.SEEK_CLOSEST)
+            } else {
+                mp.seekTo(clamped)
+            }
             positionMs = clamped
         } catch (_: Exception) {
         }
@@ -261,6 +291,8 @@ class NextMediaController {
         surfaceHolder = null
         isPlaying = false
         isCurrentVideo = false
+        videoWidth = 0
+        videoHeight = 0
         durationMs = 0
         positionMs = 0
         currentIndex = -1
@@ -357,7 +389,7 @@ fun NextExpandedMediaPlayer(
     textMuted: Color = Color(0xFFC8CDD5),
     modifier: Modifier = Modifier
 ) {
-    if (!controller.isVisible || !isExpanded) return
+    if (!controller.isVisible) return
 
     var showPlaylistMenu by remember { mutableStateOf(false) }
     var isSeeking by remember { mutableStateOf(false) }
@@ -376,12 +408,20 @@ fun NextExpandedMediaPlayer(
         }
     }
 
+    val visibilityModifier = if (isExpanded) {
+        modifier.fillMaxWidth()
+    } else {
+        Modifier
+            .size(1.dp)
+            .alpha(0f)
+    }
+
     NextCard(
         cornerRadius = 18.dp,
         border = cardBorder,
         containerColor = containerColor,
         contentColor = textLight,
-        modifier = modifier.fillMaxWidth()
+        modifier = visibilityModifier
     ) {
         Column(
             modifier = Modifier
@@ -390,34 +430,52 @@ fun NextExpandedMediaPlayer(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (controller.isCurrentVideo) {
-                AndroidView(
-                    factory = { ctx ->
-                        SurfaceView(ctx).apply {
-                            holder.addCallback(object : SurfaceHolder.Callback {
-                                override fun surfaceCreated(holder: SurfaceHolder) {
-                                    controller.attachSurfaceHolder(holder)
-                                }
+                val videoRatio = if (controller.videoWidth > 0 && controller.videoHeight > 0) {
+                    (controller.videoWidth.toFloat() / controller.videoHeight.toFloat())
+                        .coerceIn(0.4f, 2.5f)
+                } else {
+                    16f / 9f
+                }
 
-                                override fun surfaceChanged(
-                                    holder: SurfaceHolder,
-                                    format: Int,
-                                    width: Int,
-                                    height: Int
-                                ) {
-                                    controller.attachSurfaceHolder(holder)
-                                }
-
-                                override fun surfaceDestroyed(holder: SurfaceHolder) {
-                                    controller.attachSurfaceHolder(null)
-                                }
-                            })
-                        }
-                    },
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(165.dp)
+                        .height(175.dp)
                         .clip(RoundedCornerShape(12.dp))
-                )
+                        .background(Color.Black)
+                ) {
+                    AndroidView(
+                        factory = { ctx ->
+                            SurfaceView(ctx).apply {
+                                holder.addCallback(object : SurfaceHolder.Callback {
+                                    override fun surfaceCreated(holder: SurfaceHolder) {
+                                        controller.attachSurfaceHolder(holder)
+                                    }
+
+                                    override fun surfaceChanged(
+                                        holder: SurfaceHolder,
+                                        format: Int,
+                                        width: Int,
+                                        height: Int
+                                    ) {
+                                        controller.attachSurfaceHolder(holder)
+                                    }
+
+                                    override fun surfaceDestroyed(holder: SurfaceHolder) {
+                                        controller.attachSurfaceHolder(null)
+                                    }
+                                })
+                            }
+                        },
+                        update = { view ->
+                            view.visibility = if (isExpanded) View.VISIBLE else View.INVISIBLE
+                        },
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .aspectRatio(videoRatio)
+                    )
+                }
             }
 
             val trackName = controller.currentTrack?.name.orEmpty()
