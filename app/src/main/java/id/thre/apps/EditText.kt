@@ -1,6 +1,6 @@
 /*
- * EditText - Integrated Text & Patch Editor with Root (su) Support
- * Copyright (C) 2026 ThRE Team
+ *  EditText - Integrated Text & Patch Editor with Root (su) Support
+ *  Copyright (C) 2026 ThRE Team
  */
 package id.thre.apps
 
@@ -16,12 +16,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -35,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.WrapText
@@ -54,10 +57,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,9 +81,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -89,23 +97,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
-import id.thre.ui.NextSimpleTopBar
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private const val EDITOR_PREFS_NAME = "thre_text_editor_prefs"
 private const val KEY_SHOW_LINE_NUMBERS = "show_line_numbers"
 private const val KEY_WORD_WRAP = "word_wrap"
 private const val KEY_FONT_SIZE = "font_size_sp"
 private const val KEY_SELECT_BLOCK_MODE = "select_block_mode"
+private const val DEFAULT_NEW_FILE_DIR = "/storage/emulated/0/NextTerm"
 
 private val QuickEditorSymbols = listOf(
-    "Tab" to "    ",
-    "<-Tab" to "",
     "{" to "{",
     "}" to "}",
     "(" to "(",
@@ -123,36 +132,22 @@ private val QuickEditorSymbols = listOf(
     ";" to ";"
 )
 
-private fun shellSingleQuote(value: String): String {
-    return "'" + value.replace("'", "'\\''") + "'"
+private fun generateDefaultNoteName(): String {
+    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+    return "note_$stamp.txt"
 }
 
-private fun readTextFileWithSuFallback(
-    path: String,
-    preferRoot: Boolean
-): Result<Pair<String, Boolean>> = runCatching {
-    val target = File(path)
-    if (!preferRoot && target.exists() && target.canRead()) {
-        return@runCatching target.readText() to false
-    }
+private fun sanitizeFileName(raw: String, fallback: String): String {
+    val cleaned = raw.trim()
+        .replace('/', '_')
+        .replace('\\', '_')
+        .trim('.')
+    if (cleaned.isEmpty()) return fallback
+    return if (cleaned.contains('.')) cleaned else "$cleaned.txt"
+}
 
-    if (target.exists() && target.canRead()) {
-        val direct = runCatching { target.readText() }.getOrNull()
-        if (direct != null) {
-            return@runCatching direct to false
-        }
-    }
-
-    val escaped = shellSingleQuote(path)
-    val proc = ProcessBuilder("su", "-c", "cat $escaped")
-        .start()
-    val stdout = proc.inputStream.bufferedReader().readText()
-    val stderr = proc.errorStream.bufferedReader().readText().trim()
-    val exitCode = proc.waitFor()
-    if (exitCode != 0) {
-        error(stderr.ifBlank { "Failed to read file with su (exit=$exitCode)" })
-    }
-    stdout to true
+private fun shellSingleQuote(value: String): String {
+    return "'" + value.replace("'", "'\\''") + "'"
 }
 
 private fun writeTextFileWithSuFallback(
@@ -203,6 +198,25 @@ private fun writeTextFileWithSuFallback(
     target.name to true
 }
 
+private fun readTextFileWithSuFallback(
+    path: String,
+    preferRoot: Boolean
+): Result<Pair<String, Boolean>> = runCatching {
+    val file = File(path)
+    if (!preferRoot && file.exists() && file.canRead()) {
+        return@runCatching file.readText(Charsets.UTF_8) to false
+    }
+    val proc = ProcessBuilder("su", "-c", "cat ${shellSingleQuote(path)}")
+        .redirectErrorStream(true)
+        .start()
+    val out = proc.inputStream.bufferedReader().readText()
+    val code = proc.waitFor()
+    if (code != 0) {
+        error(out.trim().ifBlank { "Failed to read file with su (exit=$code)" })
+    }
+    out to true
+}
+
 private fun insertAtSelection(
     current: TextFieldValue,
     insertion: String
@@ -227,89 +241,72 @@ private fun applyBlockIndent(
     if (current.selection.collapsed) {
         return insertAtSelection(current, indent)
     }
-
     val selStart = current.selection.min.coerceIn(0, text.length)
     val selEnd = current.selection.max.coerceIn(0, text.length)
-
-    val blockStart = text.lastIndexOf('\n', (selStart - 1).coerceAtLeast(0))
-        .let { if (selStart == 0 || it == -1) 0 else it + 1 }
-
-    val effectiveEnd = if (selEnd > selStart && text.getOrNull(selEnd - 1) == '\n') {
+    val blockStart = text.lastIndexOf('\n', (selStart - 1).coerceAtLeast(0)).let {
+        if (it < 0) 0 else it + 1
+    }
+    val blockEnd = if (selEnd > blockStart && text.getOrNull(selEnd - 1) == '\n') {
         selEnd - 1
     } else {
         selEnd
     }
-    val blockEnd = text.indexOf('\n', effectiveEnd)
-        .let { if (it == -1) text.length else it }
-
-    val selectedBlock = text.substring(blockStart, blockEnd)
-    val indentedBlock = selectedBlock
-        .split('\n')
-        .joinToString("\n") { line -> indent + line }
-
-    val newText = StringBuilder(text)
-        .replace(blockStart, blockEnd, indentedBlock)
-        .toString()
-
+    val targetSlice = text.substring(blockStart, blockEnd)
+    val lines = targetSlice.split('\n')
+    val indentedLines = lines.map { line -> "$indent$line" }
+    val replacement = indentedLines.joinToString("\n")
+    val updatedText = text.replaceRange(blockStart, blockEnd, replacement)
+    val delta = replacement.length - targetSlice.length
+    val newEnd = (selEnd + delta).coerceIn(blockStart, updatedText.length)
     return TextFieldValue(
-        text = newText,
-        selection = TextRange(blockStart, blockStart + indentedBlock.length)
+        text = updatedText,
+        selection = TextRange(blockStart, newEnd)
     )
 }
 
 private fun applyBlockOutdent(
     current: TextFieldValue,
-    indentWidth: Int = 4
+    indent: String = "    "
 ): TextFieldValue {
     val text = current.text
+    if (text.isEmpty()) return current
+
     val selStart = current.selection.min.coerceIn(0, text.length)
     val selEnd = current.selection.max.coerceIn(0, text.length)
-
-    val blockStart = text.lastIndexOf('\n', (selStart - 1).coerceAtLeast(0))
-        .let { if (selStart == 0 || it == -1) 0 else it + 1 }
-
-    val effectiveEnd = if (selEnd > selStart && text.getOrNull(selEnd - 1) == '\n') {
+    val blockStart = text.lastIndexOf('\n', (selStart - 1).coerceAtLeast(0)).let {
+        if (it < 0) 0 else it + 1
+    }
+    val blockEnd = if (!current.selection.collapsed && selEnd > blockStart && text.getOrNull(selEnd - 1) == '\n') {
         selEnd - 1
+    } else if (current.selection.collapsed) {
+        text.indexOf('\n', selStart).let { if (it < 0) text.length else it }
     } else {
         selEnd
     }
-    val blockEnd = text.indexOf('\n', effectiveEnd)
-        .let { if (it == -1) text.length else it }
 
-    val selectedBlock = text.substring(blockStart, blockEnd)
-    val outdentedBlock = selectedBlock
-        .split('\n')
-        .joinToString("\n") { line ->
-            when {
-                line.startsWith("\t") -> line.removePrefix("\t")
-                else -> {
-                    var removeCount = 0
-                    while (removeCount < indentWidth &&
-                        removeCount < line.length &&
-                        line[removeCount] == ' '
-                    ) {
-                        removeCount++
-                    }
-                    line.substring(removeCount)
-                }
-            }
+    val targetSlice = text.substring(blockStart, blockEnd)
+    var removedFromFirst = 0
+    var totalRemoved = 0
+    val outdentedLines = targetSlice.split('\n').mapIndexed { idx, line ->
+        val removed = when {
+            line.startsWith(indent) -> indent.length
+            line.startsWith("\t") -> 1
+            else -> line.takeWhile { it == ' ' }.length.coerceAtMost(indent.length)
         }
-
-    val newText = StringBuilder(text)
-        .replace(blockStart, blockEnd, outdentedBlock)
-        .toString()
-
-    val newSelection = if (current.selection.collapsed) {
-        val removed = (blockEnd - blockStart) - outdentedBlock.length
-        TextRange((selStart - removed).coerceAtLeast(blockStart))
-    } else {
-        TextRange(blockStart, blockStart + outdentedBlock.length)
+        if (idx == 0) removedFromFirst = removed
+        totalRemoved += removed
+        line.substring(removed)
     }
 
-    return TextFieldValue(
-        text = newText,
-        selection = newSelection
-    )
+    val replacement = outdentedLines.joinToString("\n")
+    val updatedText = text.replaceRange(blockStart, blockEnd, replacement)
+    return if (current.selection.collapsed) {
+        val newCursor = (selStart - removedFromFirst).coerceIn(blockStart, updatedText.length)
+        TextFieldValue(text = updatedText, selection = TextRange(newCursor))
+    } else {
+        val newEnd = (selEnd - totalRemoved).coerceIn(blockStart, updatedText.length)
+        TextFieldValue(text = updatedText, selection = TextRange(blockStart, newEnd))
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -324,6 +321,7 @@ fun EditTextScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val prefs = remember(context) {
         context.getSharedPreferences(EDITOR_PREFS_NAME, Context.MODE_PRIVATE)
@@ -353,9 +351,20 @@ fun EditTextScreen(
     var usedRootAccess by remember(isRoot) { mutableStateOf(isRoot) }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
-    val fileName = remember(filePath) {
-        filePath?.let { File(it).name }?.ifBlank { "untitled.txt" } ?: "untitled.txt"
+    // Track resolved file path once saved (for new files opened without filePath)
+    var activeFilePath by remember(filePath) {
+        mutableStateOf(filePath?.takeIf { it.isNotBlank() })
     }
+    var draftNewFileName by remember(filePath) {
+        mutableStateOf(generateDefaultNoteName())
+    }
+    var showNameInputDialog by remember { mutableStateOf(false) }
+    var pendingExitAfterName by remember { mutableStateOf(false) }
+
+    val fileName = remember(activeFilePath, draftNewFileName) {
+        activeFilePath?.let { File(it).name }?.ifBlank { draftNewFileName } ?: draftNewFileName
+    }
+
     var savedSnapshot by remember { mutableStateOf(initialContent) }
     var fieldValue by remember {
         mutableStateOf(
@@ -365,6 +374,7 @@ fun EditTextScreen(
             )
         )
     }
+    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
     val undoStack = remember { mutableStateListOf<TextFieldValue>() }
     val redoStack = remember { mutableStateListOf<TextFieldValue>() }
@@ -376,6 +386,7 @@ fun EditTextScreen(
             }
             readResult.onSuccess { (loaded, viaSu) ->
                 usedRootAccess = usedRootAccess || viaSu
+                activeFilePath = filePath
                 savedSnapshot = loaded
                 fieldValue = TextFieldValue(
                     text = loaded,
@@ -398,6 +409,46 @@ fun EditTextScreen(
     val isDirty = fieldValue.text != savedSnapshot
     val lineCount = remember(fieldValue.text) {
         if (fieldValue.text.isEmpty()) 1 else fieldValue.text.count { it == '\n' } + 1
+    }
+
+    fun performWriteToPath(targetPath: String, exitAfterSave: Boolean = false) {
+        val contentToSave = fieldValue.text
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                writeTextFileWithSuFallback(
+                    path = targetPath,
+                    content = contentToSave,
+                    preferRoot = usedRootAccess
+                )
+            }
+            result.onSuccess { (savedName, viaSu) ->
+                usedRootAccess = usedRootAccess || viaSu
+                activeFilePath = targetPath
+                savedSnapshot = contentToSave
+                val modeBadge = if (viaSu) " [su]" else ""
+                Toast.makeText(context, "Saved: $savedName$modeBadge", Toast.LENGTH_SHORT).show()
+                onSaved?.invoke(targetPath)
+                if (exitAfterSave) {
+                    onBack()
+                }
+            }.onFailure { err ->
+                Toast.makeText(
+                    context,
+                    "Failed to save: ${err.message ?: "error"}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    fun saveFile(exitAfterSave: Boolean = false) {
+        val existingPath = activeFilePath
+        if (!existingPath.isNullOrBlank()) {
+            performWriteToPath(existingPath, exitAfterSave = exitAfterSave)
+        } else {
+            pendingExitAfterName = exitAfterSave
+            showNameInputDialog = true
+        }
     }
 
     fun handleBackPress() {
@@ -423,39 +474,57 @@ fun EditTextScreen(
         fieldValue = next
     }
 
-    fun saveFile(exitAfterSave: Boolean = false) {
-        val contentToSave = fieldValue.text
-        val targetPath = if (!filePath.isNullOrBlank()) {
-            filePath
-        } else {
-            "/storage/emulated/0/NextTerm/$fileName"
-        }
-
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                writeTextFileWithSuFallback(
-                    path = targetPath,
-                    content = contentToSave,
-                    preferRoot = usedRootAccess
-                )
-            }
-            result.onSuccess { (savedName, viaSu) ->
-                usedRootAccess = usedRootAccess || viaSu
-                savedSnapshot = contentToSave
-                val modeBadge = if (viaSu) " [su]" else ""
-                Toast.makeText(context, "Saved: $savedName$modeBadge", Toast.LENGTH_SHORT).show()
-                onSaved?.invoke(targetPath)
-                if (exitAfterSave) {
-                    onBack()
+    if (showNameInputDialog) {
+        var nameInput by remember(draftNewFileName) { mutableStateOf(draftNewFileName) }
+        AlertDialog(
+            onDismissRequest = {
+                showNameInputDialog = false
+                pendingExitAfterName = false
+            },
+            title = { Text("Save New File") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Directory: $DEFAULT_NEW_FILE_DIR",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { nameInput = it },
+                        singleLine = true,
+                        label = { Text("File name") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
-            }.onFailure { err ->
-                Toast.makeText(
-                    context,
-                    "Failed to save: ${err.message ?: "error"}",
-                    Toast.LENGTH_SHORT
-                ).show()
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val fallback = generateDefaultNoteName()
+                        val resolvedName = sanitizeFileName(nameInput, fallback)
+                        draftNewFileName = resolvedName
+                        val targetPath = "$DEFAULT_NEW_FILE_DIR/$resolvedName"
+                        val shouldExit = pendingExitAfterName
+                        showNameInputDialog = false
+                        pendingExitAfterName = false
+                        performWriteToPath(targetPath, exitAfterSave = shouldExit)
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showNameInputDialog = false
+                        pendingExitAfterName = false
+                    }
+                ) {
+                    Text("Cancel")
+                }
             }
-        }
+        )
     }
 
     if (showDiscardDialog) {
@@ -509,11 +578,12 @@ fun EditTextScreen(
         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
     }
 
+    // Use system default font family
     val editorTextStyle = TextStyle(
         color = textColor,
         fontSize = fontSizeSp.sp,
         lineHeight = (fontSizeSp * 1.45f).sp,
-        fontFamily = FontFamily.Monospace,
+        fontFamily = FontFamily.Default,
         platformStyle = PlatformTextStyle(includeFontPadding = false)
     )
 
@@ -522,8 +592,8 @@ fun EditTextScreen(
 
     val subtitleText = buildString {
         if (usedRootAccess) append("[su] ")
-        if (!filePath.isNullOrBlank()) {
-            append(filePath)
+        if (!activeFilePath.isNullOrBlank()) {
+            append(activeFilePath)
         } else {
             append("$lineCount lines")
         }
@@ -537,11 +607,34 @@ fun EditTextScreen(
                 MaterialTheme.colorScheme.background
             },
             topBar = {
-                NextSimpleTopBar(
-                    title = if (isDirty) "$fileName *" else fileName,
-                    subtitle = subtitleText,
-                    pillBorder = cardBorder,
-                    onBack = { handleBackPress() },
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = if (isDirty) "$fileName *" else fileName,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (subtitleText.isNotEmpty()) {
+                                Text(
+                                    text = subtitleText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = subTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { handleBackPress() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back"
+                            )
+                        }
+                    },
                     actions = {
                         IconButton(
                             onClick = {
@@ -579,7 +672,14 @@ fun EditTextScreen(
                                 modifier = Modifier.size(19.dp)
                             )
                         }
-                    }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
+                    ),
+                    windowInsets = WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                    )
                 )
             },
             contentWindowInsets = WindowInsets.safeDrawing.only(
@@ -609,7 +709,36 @@ fun EditTextScreen(
                             .verticalScroll(verticalScrollState)
                     ) {
                         if (showLineNumbers) {
+                            val layout = textLayoutResult
+                            val visualLines = layout?.lineCount ?: lineCount
                             val digits = lineCount.toString().length.coerceAtLeast(2)
+
+                            val visualToLogicalLine: Array<Int?> = remember(fieldValue.text, layout, lineCount) {
+                                if (layout == null || layout.lineCount == 0) {
+                                    Array(lineCount) { idx -> idx + 1 }
+                                } else {
+                                    val logicalLineStartOffsets = IntArray(lineCount)
+                                    var currentLine = 0
+                                    logicalLineStartOffsets[0] = 0
+                                    for (i in fieldValue.text.indices) {
+                                        if (fieldValue.text[i] == '\n' && currentLine + 1 < lineCount) {
+                                            currentLine++
+                                            logicalLineStartOffsets[currentLine] = i + 1
+                                        }
+                                    }
+                                    val startVisualToLogical = mutableMapOf<Int, Int>()
+                                    for (lIdx in 0 until lineCount) {
+                                        val safeOffset = logicalLineStartOffsets[lIdx]
+                                            .coerceIn(0, layout.layoutInput.text.length)
+                                        val vLine = layout.getLineForOffset(safeOffset)
+                                        if (!startVisualToLogical.containsKey(vLine)) {
+                                            startVisualToLogical[vLine] = lIdx + 1
+                                        }
+                                    }
+                                    Array(layout.lineCount) { vIdx -> startVisualToLogical[vIdx] }
+                                }
+                            }
+
                             Column(
                                 modifier = Modifier
                                     .fillMaxHeight()
@@ -617,14 +746,32 @@ fun EditTextScreen(
                                     .padding(horizontal = 8.dp, vertical = 12.dp),
                                 horizontalAlignment = Alignment.End
                             ) {
-                                for (line in 1..lineCount) {
-                                    Text(
-                                        text = line.toString().padStart(digits, ' '),
-                                        style = editorTextStyle.copy(color = subTextColor),
-                                        textAlign = TextAlign.End,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                                for (vIdx in 0 until visualLines) {
+                                    val rowHeightModifier = if (layout != null && vIdx < layout.lineCount) {
+                                        val hPx = (layout.getLineBottom(vIdx) - layout.getLineTop(vIdx))
+                                            .coerceAtLeast(0f)
+                                        Modifier.height(with(density) { hPx.toDp() })
+                                    } else {
+                                        Modifier
+                                    }
+                                    val lineNumStr = visualToLogicalLine
+                                        .getOrNull(vIdx)
+                                        ?.toString()
+                                        ?.padStart(digits, ' ')
+                                        ?: ""
+
+                                    Box(
+                                        modifier = rowHeightModifier,
+                                        contentAlignment = Alignment.CenterEnd
+                                    ) {
+                                        Text(
+                                            text = lineNumStr,
+                                            style = editorTextStyle.copy(color = subTextColor),
+                                            textAlign = TextAlign.End,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -642,6 +789,7 @@ fun EditTextScreen(
                         BasicTextField(
                             value = fieldValue,
                             onValueChange = { updateTextWithHistory(it) },
+                            onTextLayout = { textLayoutResult = it },
                             textStyle = editorTextStyle,
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             modifier = fieldModifier,
@@ -802,11 +950,7 @@ fun EditTextScreen(
                                                 Text(
                                                     text = option.label,
                                                     style = MaterialTheme.typography.bodySmall,
-                                                    fontFamily = if (option == SelectBlockMode.AUTO) {
-                                                        FontFamily.Default
-                                                    } else {
-                                                        FontFamily.Monospace
-                                                    },
+                                                    fontFamily = FontFamily.Default,
                                                     fontWeight = if (isSelected) {
                                                         FontWeight.Bold
                                                     } else {
@@ -853,6 +997,28 @@ fun EditTextScreen(
                                             }
                                         )
                                     }
+                                }
+                            }
+
+                            // Tab & <-Tab placed right next to SelectAll
+                            listOf(
+                                "Tab" to { applyBlockIndent(fieldValue) },
+                                "<-Tab" to { applyBlockOutdent(fieldValue) }
+                            ).forEach { (tabLabel, transform) ->
+                                TextButton(
+                                    onClick = { updateTextWithHistory(transform()) },
+                                    modifier = Modifier.height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) {
+                                    Text(
+                                        text = tabLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontFamily = FontFamily.Default,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = textColor,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                             }
 
@@ -913,12 +1079,7 @@ fun EditTextScreen(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable {
-                                            val updated = when (label) {
-                                                "Tab" -> applyBlockIndent(fieldValue)
-                                                "<-Tab" -> applyBlockOutdent(fieldValue)
-                                                else -> insertAtSelection(fieldValue, symbol)
-                                            }
-                                            updateTextWithHistory(updated)
+                                            updateTextWithHistory(insertAtSelection(fieldValue, symbol))
                                         }
                                         .then(
                                             if (cardBorder != null) {
@@ -935,7 +1096,7 @@ fun EditTextScreen(
                                     Text(
                                         text = label,
                                         style = MaterialTheme.typography.labelMedium,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = FontFamily.Default,
                                         fontWeight = FontWeight.SemiBold,
                                         color = textColor,
                                         maxLines = 1,
