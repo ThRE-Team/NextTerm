@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -191,6 +192,50 @@ private fun EnjoyContent() {
 }
 
 @Composable
+fun EnjoyAmoledToggleIcon(
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    }
+    var enableAmoled by remember {
+        mutableStateOf(prefs.getBoolean("enable_amoled", false))
+    }
+
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            if (key == "enable_amoled") {
+                enableAmoled = sp.getBoolean("enable_amoled", false)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
+    IconButton(
+        onClick = {
+            val next = !enableAmoled
+            enableAmoled = next
+            prefs.edit { putBoolean("enable_amoled", next) }
+        },
+        modifier = modifier.size(36.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Contrast,
+            contentDescription = "Mode AMOLED",
+            tint = if (enableAmoled) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
+    }
+}
+
+@Composable
 fun EnjoyCustomizationSection() {
     val context = LocalContext.current
     val prefs = remember(context) {
@@ -207,9 +252,6 @@ fun EnjoyCustomizationSection() {
     var borderStyle by remember {
         mutableStateOf(prefs.getString("border_style", "default") ?: "default")
     }
-    var enableAmoled by remember {
-        mutableStateOf(prefs.getBoolean("enable_amoled", false))
-    }
     var wallpaperOpacity by remember {
         mutableFloatStateOf(prefs.getFloat("wallpaper_opacity", 0.60f))
     }
@@ -223,7 +265,6 @@ fun EnjoyCustomizationSection() {
                 "home_style" -> homeStyle = sp.getString("home_style", "next_manager") ?: "next_manager"
                 "background_mode" -> backgroundMode = sp.getString("background_mode", "default") ?: "default"
                 "border_style" -> borderStyle = sp.getString("border_style", "default") ?: "default"
-                "enable_amoled" -> enableAmoled = sp.getBoolean("enable_amoled", false)
                 "wallpaper_opacity" -> wallpaperOpacity = sp.getFloat("wallpaper_opacity", 0.60f)
                 "card_opacity" -> surfaceOpacity = sp.getFloat("card_opacity", 0.75f)
             }
@@ -259,38 +300,6 @@ fun EnjoyCustomizationSection() {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Contrast,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Mode AMOLED",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Switch(
-                checked = enableAmoled,
-                onCheckedChange = { checked ->
-                    enableAmoled = checked
-                    prefs.edit { putBoolean("enable_amoled", checked) }
-                }
-            )
-        }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -440,12 +449,15 @@ fun EnjoyCustomizationSection() {
                             prefs.edit { putString("border_style", key) }
                             borderStyle = key
                         },
+                        leadingIcon = null,
                         label = {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         },
                         modifier = Modifier.weight(1f)
