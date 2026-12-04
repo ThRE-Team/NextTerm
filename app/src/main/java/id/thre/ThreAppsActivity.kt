@@ -18,6 +18,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -62,6 +64,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +87,7 @@ import id.thre.apps.EditTextScreen
 import id.thre.apps.NextBackupScreen
 import id.thre.apps.WeaveScreen
 import id.thre.kieboard.KieboardScreen
+import id.thre.limitless.LimitlessAddonScreen
 import id.thre.term.NTermScreenStandalone
 import id.thre.ui.EnjoyCustomizationSection
 import id.thre.ui.EnjoyTheme
@@ -94,8 +98,10 @@ import id.thre.ui.ThreAccentMint
 import id.thre.ui.ThreAccentOrange
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class LauncherRoute {
     HOME,
@@ -103,6 +109,7 @@ private enum class LauncherRoute {
     BACKUP,
     KIEBOARD,
     EDITOR,
+    LIMITLESS,
     WEAVE
 }
 
@@ -129,6 +136,7 @@ class Activity : ComponentActivity() {
                             onOpenBackup = { currentRoute = LauncherRoute.BACKUP },
                             onOpenKieboard = { currentRoute = LauncherRoute.KIEBOARD },
                             onOpenEditor = { currentRoute = LauncherRoute.EDITOR },
+                            onOpenLimitless = { currentRoute = LauncherRoute.LIMITLESS },
                             onOpenWeave = { currentRoute = LauncherRoute.WEAVE }
                         )
                     }
@@ -157,6 +165,12 @@ class Activity : ComponentActivity() {
                         )
                     }
 
+                    LauncherRoute.LIMITLESS -> {
+                        LimitlessAddonScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
                     LauncherRoute.WEAVE -> {
                         WeaveScreen(
                             onBack = { currentRoute = LauncherRoute.HOME },
@@ -169,6 +183,19 @@ class Activity : ComponentActivity() {
             }
         }
     }
+}
+
+private suspend fun checkLimitlessKernelSupported(): Boolean = withContext(Dispatchers.IO) {
+    val paramDir = File("/sys/module/limitless/parameters")
+    if (paramDir.exists()) return@withContext true
+
+    runCatching {
+        val proc = ProcessBuilder("su", "-c", "[ -d /sys/module/limitless/parameters ] && echo 1")
+            .redirectErrorStream(true)
+            .start()
+        val out = proc.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().trim() }
+        proc.waitFor() == 0 && out == "1"
+    }.getOrDefault(false)
 }
 
 private fun executeRootReboot(reason: String?): Boolean {
@@ -372,11 +399,17 @@ private fun MainLauncherHomeScreen(
     onOpenBackup: () -> Unit,
     onOpenKieboard: () -> Unit,
     onOpenEditor: () -> Unit,
+    onOpenLimitless: () -> Unit,
     onOpenWeave: () -> Unit
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findHostActivity() }
     val versionTag = remember(context) { resolveLauncherVersionTag(context) }
+
+    var isLimitlessSupported by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        isLimitlessSupported = checkLimitlessKernelSupported()
+    }
 
     val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
@@ -482,6 +515,21 @@ private fun MainLauncherHomeScreen(
                         subTint = subTint,
                         onClick = onOpenEditor,
                         modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Baris 3 (Kondisional): Limitless Addon — hanya tampil jika kernel didukung
+                AnimatedVisibility(visible = isLimitlessSupported) {
+                    LauncherModuleCard(
+                        title = "Limitless Addon",
+                        subtitle = "Kernel Identity & S-OC manager",
+                        icon = Icons.Filled.Speed,
+                        iconTint = ThreAccentBlue,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenLimitless,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
