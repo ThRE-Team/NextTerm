@@ -304,14 +304,14 @@ fun WeaveScreen(
                                 contentTint = contentTint
                             ) {
                                 Text(
-                                    text = "Weave is the central documentation, information, and usage guide hub inside the NextTerm ecosystem. It helps you explore core features, root terminal workflows, app backup/restore management, and Kieboard shortcuts without leaving the EnjoyTheme interface.",
+                                    text = "Weave is the central documentation, information, and usage guide hub inside the FE Menu. It helps you explore core features, root terminal workflows, app backup/restore management, and Kieboard shortcuts without leaving the EnjoyTheme interface.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = subTint
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 WeaveInfoRow(
                                     label = "Application Name",
-                                    value = "NextTerm — Weave",
+                                    value = "FE Menu 2026",
                                     contentTint = contentTint,
                                     subTint = subTint
                                 )
@@ -328,7 +328,7 @@ fun WeaveScreen(
                                     subTint = subTint
                                 )
                                 WeaveInfoRow(
-                                    label = "Ecosystem Modules",
+                                    label = "FE Modules",
                                     value = "N-Term • Back-UP • Kieboard",
                                     contentTint = contentTint,
                                     subTint = subTint
@@ -565,7 +565,7 @@ private fun WeaveHeroCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "NextTerm Documentation & Guide Hub",
+                        text = "Documentation",
                         style = MaterialTheme.typography.bodySmall,
                         color = subTint,
                         maxLines = 1,

@@ -1,5 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/ic_fm_background" />
-    <item android:drawable="@drawable/ic_fm_foreground" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+
+    <!-- Folder Silhouette Frame (TermDirBlue) -->
+    <path
+        android:fillColor="#FF101318"
+        android:strokeColor="#FF3B82F6"
+        android:strokeWidth="6"
+        android:strokeLineJoin="round"
+        android:pathData="M64,56 L104,56 L118,72 L176,72 A14,14 0 0,1 190,86 L190,170 A14,14 0 0,1 176,184 L64,184 A14,14 0 0,1 50,170 L50,70 A14,14 0 0,1 64,56 Z" />
+
+    <!-- Folder Top Divider -->
+    <path
+        android:strokeColor="#FF3B82F6"
+        android:strokeWidth="4"
+        android:pathData="M52,92 L188,92" />
+
+    <!-- Dual-Pane Center Split Line -->
+    <path
+        android:strokeColor="#4D6EA8FF"
+        android:strokeWidth="3.5"
+        android:pathData="M120,94 L120,182" />
+
+    <!-- Left Pane Directory Entries -->
+    <path
+        android:strokeColor="#FF6EA8FF"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M68,114 L106,114" />
+    <path
+        android:strokeColor="#FFC8CDD5"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M68,136 L100,136" />
+    <path
+        android:strokeColor="#FF3B82F6"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M68,158 L104,158" />
+
+    <!-- Right Pane Directory Entries (TermGeminiMint Accent) -->
+    <path
+        android:strokeColor="#FF4CE0B3"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M134,114 L172,114" />
+    <path
+        android:strokeColor="#FF6EA8FF"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M134,136 L166,136" />
+    <path
+        android:strokeColor="#FF4CE0B3"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:pathData="M134,158 L160,158" />
+
+    <!-- Root Hash Badge '#' on Folder Tab (KaliRootRed) -->
+    <path
+        android:strokeColor="#FFF01E1E"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M152,50 L149,64 M161,50 L158,64 M145,55 L165,55 M144,60 L164,60" />
+</vector>

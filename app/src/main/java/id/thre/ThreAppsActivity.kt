@@ -206,7 +206,7 @@ private fun MainLauncherTopBar(
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
     )
     val logoResId = remember(context) {
-        val id = context.resources.getIdentifier("ic_thre_nod", "drawable", context.packageName)
+        val id = context.resources.getIdentifier("ic_thre_logo", "drawable", context.packageName)
         if (id != 0) id else android.R.drawable.sym_def_app_icon
     }
 
@@ -231,7 +231,7 @@ private fun MainLauncherTopBar(
                     }
                 ) {
                     Text(
-                        text = "NextTerm",
+                        text = "FE Menu",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
