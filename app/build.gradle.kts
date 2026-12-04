@@ -28,8 +28,18 @@ abstract class GitTagCommitValueSource : ValueSource<String, ValueSourceParamete
                 .start()
             val output = process.inputStream.bufferedReader().readText().trim()
             val exitCode = process.waitFor()
-            if (exitCode == 0 && output.isNotBlank()) output else "v1.0.0-0-g0000000"
-        }.getOrDefault("v1.0.0-0-g0000000")
+            if (exitCode == 0 && output.isNotBlank()) {
+                val match = Regex("""^(v?\d+\.\d+)\.\d+-(\d+)-(g[0-9a-fA-F]+)$""").find(output)
+                if (match != null) {
+                    val (majorMinor, commitCount, hash) = match.destructured
+                    "$majorMinor.$commitCount-$hash"
+                } else {
+                    output
+                }
+            } else {
+                "v1.0.0-beta"
+            }
+        }.getOrDefault("v1.0.0-beta")
     }
 }
 

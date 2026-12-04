@@ -1,4 +1,4 @@
-name: Build ThRE Apps
+name: Build N-Term
 
 on:
   push:
@@ -63,27 +63,39 @@ jobs:
       - name: Resolve Version Metadata (Tag & Commit)
         id: meta
         run: |
-          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            RAW_TAG="${{ github.ref_name }}"
-          else
-            RAW_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "untagged")
-          fi
-          SAFE_TAG=$(echo "$RAW_TAG" | sed 's/[^a-zA-Z0-9._-]/-/g')
+          RAW_DESC=$(git describe --tags --long --always 2>/dev/null || true)
           SHORT_COMMIT=$(git rev-parse --short HEAD)
-          BASE_NAME="N-Term_${SAFE_TAG}_${SHORT_COMMIT}"
 
-          echo "tag=$SAFE_TAG" >> "$GITHUB_OUTPUT"
+          if [[ "$RAW_DESC" =~ ^(v?[0-9]+\.[0-9]+)\.[0-9]+-([0-9]+)-(g[0-9a-fA-F]+)$ ]]; then
+            SHORT_VER="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+            APP_VERSION="${SHORT_VER}-${BASH_REMATCH[3]}"
+          elif [ -n "$RAW_DESC" ]; then
+            SHORT_VER="${RAW_DESC%%-g*}"
+            APP_VERSION="$RAW_DESC"
+          else
+            SHORT_VER="v1.0.0"
+            APP_VERSION="v1.0.0-g${SHORT_COMMIT}"
+          fi
+
+          SAFE_SHORT_VER=$(echo "$SHORT_VER" | sed 's/[^a-zA-Z0-9._-]/-/g')
+          SAFE_VERSION=$(echo "$APP_VERSION" | sed 's/[^a-zA-Z0-9._-]/-/g')
+          BASE_NAME="N-Term_${SAFE_VERSION}"
+
+          echo "short_version=$SAFE_SHORT_VER" >> "$GITHUB_OUTPUT"
+          echo "version=$SAFE_VERSION" >> "$GITHUB_OUTPUT"
           echo "commit=$SHORT_COMMIT" >> "$GITHUB_OUTPUT"
           echo "base_name=$BASE_NAME" >> "$GITHUB_OUTPUT"
+          echo "Resolved Release Version: $SAFE_SHORT_VER"
+          echo "Resolved App Version: $SAFE_VERSION"
           echo "Resolved Base Name: $BASE_NAME"
 
-      - name: Build ThRE Apps APK
+      - name: Build N-Term
         run: |
           if [ ! -f "./gradlew" ]; then
             gradle wrapper --gradle-version 8.9
           fi
           chmod +x gradlew
-          echo "Git Tag/Commit: ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.commit }})"
+          echo "App Version: ${{ steps.meta.outputs.version }} (Release: ${{ steps.meta.outputs.short_version }})"
           if [ "${{ github.event.inputs.build_type }}" = "debug" ]; then
             ./gradlew assembleDebug
           else
@@ -173,7 +185,7 @@ jobs:
         if: ${{ (startsWith(github.ref, 'refs/tags/') || github.event.inputs.create_release == 'true') && github.event.inputs.build_type != 'debug' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('{0}-{1}', steps.meta.outputs.tag, steps.meta.outputs.commit) }}
-          name: "NextTerm ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.commit }})"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.meta.outputs.short_version }}
+          name: "N-Term ${{ steps.meta.outputs.short_version }}"
           generate_release_notes: true
           files: dist/*.apk
