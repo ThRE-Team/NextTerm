@@ -38,6 +38,16 @@
             </intent-filter>
         </activity>
         <activity
+            android:name="id.thre.FileManagerActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_fm_launcher"
+            android:label="File Manager"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+            </intent-filter>
+        </activity>
+        <activity
             android:name=".BackupActivity"
             android:icon="@mipmap/ic_backup_launcher"
             android:label="Back-UP"
