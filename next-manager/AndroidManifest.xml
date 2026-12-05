@@ -1,0 +1,63 @@
+        <activity
+            android:name="id.thre.Activity"
+            android:label="FE Menu"
+            android:icon="@mipmap/ic_thre_launcher"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="id.thre.NTermActivity"
+            android:icon="@mipmap/ic_term_launcher"
+            android:label="N-Term"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="id.thre.FileManagerActivity"
+            android:exported="false"
+            android:icon="@mipmap/ic_fm_launcher"
+            android:label="File Manager"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="id.thre.BackupActivity"
+            android:icon="@mipmap/ic_backup_launcher"
+            android:label="Back-UP"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="id.thre.LimitlessActivity"
+            android:icon="@mipmap/ic_limitless_launcher"
+            android:label="Limitless Addon"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name="id.thre.kieboard.Kieboard"
+            android:icon="@mipmap/ic_kieboard_launcher"
+            android:label="Kieboard Settings"
+            android:exported="true" />
+
+        <activity
+            android:name="id.thre.kieboard.ImageCropActivity"
+            android:icon="@mipmap/ic_kieboard_launcher"
+            android:label="Crop Keyboard Background"
+            android:exported="false" />
+
+        <service
+            android:name="id.thre.kieboard.KieboardService"
+            android:label="Kieboard"
+            android:directBootAware="true"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/method" />
+        </service>

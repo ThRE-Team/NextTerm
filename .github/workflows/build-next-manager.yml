@@ -1,6 +1,8 @@
 name: Build Next Manager
 
 on:
+  push:
+    tags: [ '*' ]
   workflow_dispatch:
     inputs:
       ksu_repo:
@@ -25,6 +27,23 @@ on:
         required: false
         type: boolean
         default: false
+      sign_mode:
+        description: 'Mode Signing APK'
+        required: true
+        type: choice
+        default: 'v2_only'
+        options:
+          - v2_only
+          - default
+          - unsigned
+      create_release:
+        description: 'GitHub Release'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   generate-matrix:
@@ -35,9 +54,9 @@ jobs:
       - id: set-matrix
         run: |
           if [ "${{ github.event.inputs.build_spoof }}" == "true" ]; then
-            echo 'matrix={"include":[{"word1":"id","word2":"next","word3":"manager","label":"Next_Manager"},{"word1":"id","word2":"i","word3":"bi","label":"Next_Spoof"}]}' >> $GITHUB_OUTPUT
+            echo 'matrix={"include":[{"word1":"id","word2":"next","word3":"manager","label":"Next_Manager"},{"word1":"id","word2":"i","word3":"bi","label":"Next_Spoof"}]}' >> "$GITHUB_OUTPUT"
           else
-            echo 'matrix={"include":[{"word1":"id","word2":"next","word3":"manager","label":"Next_Manager"}]}' >> $GITHUB_OUTPUT
+            echo 'matrix={"include":[{"word1":"id","word2":"next","word3":"manager","label":"Next_Manager"}]}' >> "$GITHUB_OUTPUT"
           fi
 
   build-all:
@@ -52,21 +71,50 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: term-repo
+          fetch-depth: 0
+          fetch-tags: true
 
-      - name: Setup Java 21
+      - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+      - name: Setup Gradle & Cache
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Setup Android NDK r29
         uses: nttld/setup-ndk@v1
         id: setup-ndk
         with:
           ndk-version: r29
+
+      - name: Resolve Version Metadata (Tag & Commit)
+        id: meta
+        working-directory: term-repo
+        run: |
+          RAW_DESC=$(git describe --tags --long --always 2>/dev/null || true)
+          SHORT_COMMIT=$(git rev-parse --short HEAD)
+
+          if [[ "$RAW_DESC" =~ ^(v?[0-9]+\.[0-9]+)\.[0-9]+-([0-9]+)-(g[0-9a-fA-F]+)$ ]]; then
+            SHORT_VER="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+            APP_VERSION="${SHORT_VER}-${BASH_REMATCH[3]}"
+          elif [ -n "$RAW_DESC" ]; then
+            SHORT_VER="${RAW_DESC%%-g*}"
+            APP_VERSION="$RAW_DESC"
+          else
+            SHORT_VER="v1.0.0"
+            APP_VERSION="v1.0.0-g${SHORT_COMMIT}"
+          fi
+
+          SAFE_SHORT_VER=$(echo "$SHORT_VER" | sed 's/[^a-zA-Z0-9._-]/-/g')
+          SAFE_VERSION=$(echo "$APP_VERSION" | sed 's/[^a-zA-Z0-9._-]/-/g')
+
+          echo "short_version=$SAFE_SHORT_VER" >> "$GITHUB_OUTPUT"
+          echo "version=$SAFE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "commit=$SHORT_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "Resolved Release Version: $SAFE_SHORT_VER"
+          echo "Resolved App Version: $SAFE_VERSION"
 
       - name: Clone KernelSU Next
         uses: actions/checkout@v4
@@ -76,7 +124,7 @@ jobs:
           path: ksu-src
           fetch-depth: 0
 
-      - name: Apply Enjoy Config & Package Rename
+      - name: Apply Enjoy Config
         env:
           WORD1: ${{ matrix.word1 }}
           WORD2: ${{ matrix.word2 }}
@@ -85,17 +133,15 @@ jobs:
         run: |
           echo "Applying Enjoy core config for $LABEL ($WORD1.$WORD2.$WORD3)..."
 
-          # 1. Jalankan enjoy.sh jika sudah ada di repo, jika belum jalankan core sed enjoy langsung
+          # 1. Jalankan enjoy.sh jika tersedia, atau fallback sed langsung
           if [ -f "term-repo/scripts/enjoy.sh" ]; then
             chmod +x term-repo/scripts/*.sh 2>/dev/null || true
             term-repo/scripts/enjoy.sh
           else
-            # ksud signature: Enjoy:KernelSU
             if [ -f "ksu-src/userspace/ksud/src/su.rs" ]; then
               sed -i 's/println!("{}:KernelSU", defs::VERSION_NAME);/println!("Enjoy:KernelSU");/g' ksu-src/userspace/ksud/src/su.rs
             fi
 
-            # Target SDK 34 & Kotlin 2.0 compilerOptions
             if [ -f "ksu-src/manager/build.gradle.kts" ]; then
               sed -i 's/val androidTargetSdkVersion = 36/val androidTargetSdkVersion = 34/g' ksu-src/manager/build.gradle.kts
             fi
@@ -106,12 +152,10 @@ jobs:
               sed -i 's/output.outputFileName = "KernelSU_Next_${managerVersionName}_${managerVersionCode}-$name.apk"/output.outputFileName = "Next_Manager_${managerVersionName}_${managerVersionCode}-$name.apk"/g' ksu-src/manager/app/build.gradle.kts
             fi
 
-            # Bugreport filename
             if [ -f "ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/Settings.kt" ]; then
               sed -i 's/KernelSU_Next_bugreport_${current}.tar.gz/Next_Manager_bugreport_${current}.tar.gz/g' ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/Settings.kt
             fi
 
-            # ThRE-Team Updater & Module Repo
             if [ -f "ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/util/Downloader.kt" ]; then
               sed -i 's|https://api.github.com/repos/KernelSU-Next/KernelSU-Next/releases/latest|https://api.github.com/repos/ThRE-Team/KernelSU-Next/releases/latest|g' ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/util/Downloader.kt
             fi
@@ -121,31 +165,38 @@ jobs:
               sed -i 's|listOf(DEFAULT_JSON_URL)|DEFAULT_JSON_URL|g' ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/ModuleRepo.kt
             fi
 
-            # Support R2F (MINIMAL_SUPPORTED_KERNEL = 12345)
             if [ -f "ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/Natives.kt" ]; then
               sed -i "s/const val MINIMAL_SUPPORTED_KERNEL = [0-9]*/const val MINIMAL_SUPPORTED_KERNEL = 12345/g" ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/Natives.kt
             fi
           fi
 
-          # Timpa nama output Gradle sesuai matrix.label (Next_Manager / Next_Spoof)
+          # 2. Jalankan patch integrasi N-Term (Manifest, Source id.thre, & Resources)
+          if [ -f "term-repo/next-manager/N-Term.sh" ]; then
+            chmod +x term-repo/next-manager/N-Term.sh
+            term-repo/next-manager/N-Term.sh
+          else
+            echo "::warning::term-repo/next-manager/N-Term.sh tidak ditemukan!"
+          fi
+
+          # 3. Timpa nama output Gradle sesuai matrix.label
           if [ -f "ksu-src/manager/app/build.gradle.kts" ]; then
             sed -i "s/Next_Manager_/${LABEL}_/g" ksu-src/manager/app/build.gradle.kts
           fi
 
           cd ksu-src/manager
 
-          # Pindah direktori fisik com/rifsxd/ksunext -> id/next/manager (atau id/i/bi)
+          # 4. Pindah direktori fisik com/rifsxd/ksunext -> id/next/manager (atau id/i/bi)
           find . -depth -type d -name 'com' -execdir mv {} "$WORD1" \;
           find . -depth -type d -name 'rifsxd' -execdir mv {} "$WORD2" \;
           find . -depth -type d -name 'ksunext' -execdir mv {} "$WORD3" \;
 
-          # Global replace package name, path, dan JNI signature
+          # 5. Global replace package name, path, dan JNI signature
           find . -type f -exec sed -i \
             -e "s/com\.rifsxd\.ksunext/$WORD1.$WORD2.$WORD3/g" \
             -e "s/com\/rifsxd\/ksunext/$WORD1\/$WORD2\/$WORD3/g" \
             -e "s/com_rifsxd_ksunext/${WORD1}_${WORD2}_${WORD3}/g" {} +
 
-          # Tambahkan suffix -enjoy pada versionName
+          # 6. Tambahkan suffix -enjoy pada versionName
           if [ -f "./build.gradle.kts" ]; then
             sed -i 's/\(val managerVersionName by extra(getVersionName())\)/\1\nval managerVersionNameSpoofed = "${managerVersionName}-enjoy"/' ./build.gradle.kts
             sed -i 's/\(versionName = managerVersionName\)/versionName = managerVersionNameSpoofed/' ./build.gradle.kts
@@ -156,7 +207,7 @@ jobs:
             sed -i 's/outputFileName = "KernelSU_Next_${managerVersionName}_${managerVersionCode}-\$name.apk"/outputFileName = "KernelSU_Next_${managerVersionNameSpoofed}_${managerVersionCode}-\$name.apk"/' ./app/build.gradle.kts
           fi
 
-          echo "Enjoy & Package Rename Done!"
+          echo "Enjoy, N-Term & Package Rename Done!"
 
       - name: Setup Rust Toolchain & Target
         run: |
@@ -226,22 +277,86 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew clean assembleRelease -Pnext=true
+          echo "Checking compiled id.thre classes..."
+          find app/build/tmp/kotlin-classes/release -path "*id/thre*"
 
-      - name: Prepare APK File Name
+      - name: Sign & Package APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          LABEL: ${{ matrix.label }}
+          VER_TAG: ${{ steps.meta.outputs.version }}
+          SIGN_MODE: ${{ github.event.inputs.sign_mode || 'v2_only' }}
         run: |
-          ORIG_APK_PATH=$(ls ksu-src/manager/app/build/outputs/apk/release/*.apk | head -n 1)
-          ORIG_APK_NAME=$(basename "$ORIG_APK_PATH")
+          trap 'rm -f aligned.apk release.keystore dist/*.idsig' EXIT
+          mkdir -p dist
 
-          NEW_APK_NAME=$(echo "$ORIG_APK_NAME" | sed "s/KernelSU_Next/${{ matrix.label }}/")
+          TARGET_APK=$(find ksu-src/manager/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$TARGET_APK" ]; then
+            echo "Release APK not found!"
+            exit 1
+          fi
 
-          mkdir -p final-output
-          cp "$ORIG_APK_PATH" "final-output/$NEW_APK_NAME"
-          echo "FINAL_APK_PATH=final-output/$NEW_APK_NAME" >> $GITHUB_ENV
-          echo "FINAL_APK_NAME=$NEW_APK_NAME" >> $GITHUB_ENV
+          BASE_NAME="${LABEL}_${VER_TAG}"
+
+          if [ "$SIGN_MODE" = "unsigned" ]; then
+            echo "Sign mode set to 'unsigned'. Packaging unsigned APK."
+            cp "$TARGET_APK" "dist/${BASE_NAME}-unsigned.apk"
+          elif [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::warning::Secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, atau KEY_ALIAS kosong. Fallback ke unsigned APK."
+            cp "$TARGET_APK" "dist/${BASE_NAME}-unsigned.apk"
+          else
+            export EFFECTIVE_KEY_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+
+            SIGN_FLAGS=()
+            if [ "$SIGN_MODE" = "v2_only" ]; then
+              SIGN_FLAGS+=(
+                --v1-signing-enabled false
+                --v2-signing-enabled true
+                --v3-signing-enabled false
+                --v4-signing-enabled false
+              )
+            fi
+
+            if (
+              set -e
+              printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > release.keystore
+              "$BUILD_TOOLS/zipalign" -v -p 4 "$TARGET_APK" aligned.apk
+              "$BUILD_TOOLS/apksigner" sign \
+                --ks release.keystore \
+                --ks-pass env:KEYSTORE_PASSWORD \
+                --key-pass env:EFFECTIVE_KEY_PASS \
+                --ks-key-alias "$KEY_ALIAS" \
+                "${SIGN_FLAGS[@]}" \
+                --out "dist/${BASE_NAME}.apk" \
+                aligned.apk
+              "$BUILD_TOOLS/apksigner" verify --verbose "dist/${BASE_NAME}.apk"
+            ); then
+              echo "APK signed successfully (mode: $SIGN_MODE)."
+            else
+              echo "::warning::Signing gagal (cek kembali keystore, password, atau alias di Secrets). Fallback ke unsigned APK."
+              rm -f "dist/${BASE_NAME}.apk"
+              cp "$TARGET_APK" "dist/${BASE_NAME}-unsigned.apk"
+            fi
+          fi
+
+          ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.label }}_APK
-          path: ${{ env.FINAL_APK_PATH }}
+          name: ${{ matrix.label }}_${{ steps.meta.outputs.version }}
+          path: dist/*.apk
           if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/') || github.event.inputs.create_release == 'true' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.meta.outputs.short_version }}
+          name: "Next Manager ${{ steps.meta.outputs.short_version }}"
+          generate_release_notes: true
+          files: dist/*.apk

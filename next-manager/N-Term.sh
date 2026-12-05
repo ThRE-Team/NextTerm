@@ -1,0 +1,209 @@
+#!/usr/bin/env bash
+set -e
+
+TERM_REPO="term-repo"
+KSU_MANAGER="ksu-src/manager"
+SOURCE_XML="$TERM_REPO/next-manager/AndroidManifest.xml"
+SOURCE_STRINGS="$TERM_REPO/next-manager/strings.xml"
+SOURCE_PERMS="$TERM_REPO/next-manager/permissions.xml"
+TARGET_MANIFEST="$KSU_MANAGER/app/src/main/AndroidManifest.xml"
+TARGET_STRINGS="$KSU_MANAGER/app/src/main/res/values/strings.xml"
+
+echo "=== Integrating N-Term into Next Manager ==="
+
+# 1. Validasi file manifest
+if [ ! -f "$SOURCE_XML" ] || [ ! -f "$TARGET_MANIFEST" ]; then
+    echo "Error: $SOURCE_XML or $TARGET_MANIFEST not found!"
+    exit 1
+fi
+
+# 2. Inject Permissions, Activity & Service ke AndroidManifest.xml + custom strings ke strings.xml
+echo "Injecting N-Term permissions & entries into AndroidManifest.xml & strings.xml..."
+python3 - << 'EOF'
+from pathlib import Path
+
+target_manifest_path = Path("ksu-src/manager/app/src/main/AndroidManifest.xml")
+target_manifest = target_manifest_path.read_text(encoding="utf-8")
+
+# A. Suntikkan <uses-permission> di atas <application
+source_perm_path = Path("term-repo/next-manager/permissions.xml")
+if source_perm_path.exists():
+    source_perms = source_perm_path.read_text(encoding="utf-8").strip()
+    if "MANAGE_EXTERNAL_STORAGE" not in target_manifest:
+        if "<application" not in target_manifest:
+            raise RuntimeError("Tag <application> tidak ditemukan di target AndroidManifest.xml")
+        target_manifest = target_manifest.replace(
+            "<application",
+            f"{source_perms}\n\n    <application",
+            1
+        )
+else:
+    print("Warning: term-repo/next-manager/permissions.xml tidak ditemukan, melewati injeksi permission.")
+
+# B. Suntikkan <activity> & <service> sebelum </application>
+source_xml = Path("term-repo/next-manager/AndroidManifest.xml").read_text(encoding="utf-8").strip()
+if "</application>" not in target_manifest:
+    raise RuntimeError("Tag </application> tidak ditemukan di target AndroidManifest.xml")
+
+if "id.thre.NTermActivity" not in target_manifest:
+    target_manifest = target_manifest.replace(
+        "</application>",
+        f"\n{source_xml}\n    </application>",
+        1
+    )
+
+target_manifest = target_manifest.replace(
+    'android:label="@string/app_name"',
+    'android:label="@string/aaa_app_name"'
+)
+target_manifest_path.write_text(target_manifest, encoding="utf-8")
+
+# C. Suntikkan custom strings ke strings.xml
+source_strings_path = Path("term-repo/next-manager/strings.xml")
+target_strings_path = Path("ksu-src/manager/app/src/main/res/values/strings.xml")
+if source_strings_path.exists() and target_strings_path.exists():
+    source_strings = source_strings_path.read_text(encoding="utf-8").strip()
+    target_strings = target_strings_path.read_text(encoding="utf-8")
+    if 'name="aaa_app_name"' not in target_strings:
+        target_strings = target_strings.replace(
+            "</resources>",
+            f"\n{source_strings}\n</resources>",
+            1
+        )
+        target_strings_path.write_text(target_strings, encoding="utf-8")
+EOF
+
+# 3. Tambahkan aturan ProGuard agar R8 tidak menghapus/meng-obfuscate kelas id.thre
+PROGUARD_FILE="$KSU_MANAGER/app/proguard-rules.pro"
+if [ -f "$PROGUARD_FILE" ] && ! grep -q "id.thre.\*\*" "$PROGUARD_FILE"; then
+    echo "Adding ProGuard keep rules for id.thre..."
+    cat << 'EOF' >> "$PROGUARD_FILE"
+
+# Keep N-Term & ThRE suite classes from R8 shrinking/obfuscation
+-keep class id.thre.** { *; }
+-keepclassmembers class id.thre.** { *; }
+EOF
+fi
+
+# 4. Salin kode sumber id.thre.* ke source tree Next Manager
+echo "Copying id.thre source files..."
+mkdir -p "$KSU_MANAGER/app/src/main/java/id"
+cp -r "$TERM_REPO/app/src/main/java/id/thre" "$KSU_MANAGER/app/src/main/java/id/"
+
+# 5. Arahkan import id.thre.R ke com.rifsxd.ksunext.R
+# (Akan otomatis ter-rename oleh workflow menjadi id.next.manager.R atau id.i.bi.R)
+find "$KSU_MANAGER/app/src/main/java/id/thre" -type f -name "*.kt" -exec sed -i \
+    's/import id\.thre\.R/import com.rifsxd.ksunext.R/g' {} +
+
+# 6. Salin resource ikon, mipmap adaptive icon, dan XML keyboard (tanpa menimpa file bawaan KSU)
+echo "Copying drawable, mipmap, and xml resources..."
+mkdir -p "$KSU_MANAGER/app/src/main/res/drawable" \
+         "$KSU_MANAGER/app/src/main/res/mipmap-anydpi-v26" \
+         "$KSU_MANAGER/app/src/main/res/xml"
+
+cp -rn "$TERM_REPO/app/src/main/res/drawable/"* "$KSU_MANAGER/app/src/main/res/drawable/" 2>/dev/null || true
+cp -rn "$TERM_REPO/app/src/main/res/mipmap-anydpi-v26/"* "$KSU_MANAGER/app/src/main/res/mipmap-anydpi-v26/" 2>/dev/null || true
+cp -rn "$TERM_REPO/app/src/main/res/xml/"* "$KSU_MANAGER/app/src/main/res/xml/" 2>/dev/null || true
+
+# 7. Patch Home.kt (TopBar label, StatusCard click -> id.thre.Activity, dan IssueReportCard links)
+HOME_KT="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/screen/Home.kt"
+if [ -f "$HOME_KT" ]; then
+    echo "Patching Home.kt to launch id.thre.Activity on StatusCard tap..."
+    python3 - << 'EOF'
+from pathlib import Path
+import re
+
+home_path = Path("ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen/Home.kt")
+content = home_path.read_text(encoding="utf-8")
+
+# 1. Ubah app_name di TopBar -> aaa_app_name
+content = content.replace(
+    "text = stringResource(R.string.app_name)",
+    "text = stringResource(R.string.aaa_app_name)"
+)
+
+# 2. Ubah link IssueReportCard -> aaa_issue_report_*
+content = content.replace(
+    "stringResource(R.string.issue_report_github_link)",
+    "stringResource(R.string.aaa_issue_report_github_link)"
+)
+content = content.replace(
+    "stringResource(R.string.issue_report_telegram_link)",
+    "stringResource(R.string.aaa_issue_report_telegram_link)"
+)
+
+# 3. Ubah aksi klik pada StatusCard (mendukung .clickable maupun onClick = di combinedClickable)
+new_click_body = """{
+                    if (ksuVersionParam != null) {
+                        runCatching {
+                            val threIntent = Intent().apply {
+                                setClassName(context.packageName, "id.thre.Activity")
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(threIntent)
+                        }
+                    } else {
+                        onClickInstall()
+                    }
+                }"""
+
+# Pola 1: upstream Home.dev.kt (.clickable { if (ksuVersionParam == null) { onClickInstall() } })
+pattern_clickable = re.compile(
+    r'\.clickable\s*\{\s*if\s*\(\s*ksuVersionParam\s*==\s*null\s*\)\s*\{\s*onClickInstall\(\)\s*\}\s*\}',
+    re.DOTALL
+)
+
+# Pola 2: jika memakai combinedClickable (onClick = { ... })
+pattern_combined_old = re.compile(
+    r'onClick\s*=\s*\{\s*if\s*\(\s*ksuVersionParam\s*!=\s*null\s*\)\s*\{.*?\$targetPkg\.Term.*?\}\s*if\s*\(\s*ksuVersionParam\s*==\s*null\s*\)\s*\{\s*onClickInstall\(\)\s*\}\s*\}',
+    re.DOTALL
+)
+pattern_combined_upstream = re.compile(
+    r'onClick\s*=\s*\{\s*if\s*\(\s*ksuVersionParam\s*==\s*null\s*\)\s*\{\s*onClickInstall\(\)\s*\}\s*\}',
+    re.DOTALL
+)
+
+if pattern_clickable.search(content):
+    content = pattern_clickable.sub(f".clickable {new_click_body}", content, count=1)
+    print("StatusCard .clickable di Home.kt berhasil di-patch -> id.thre.Activity!")
+elif pattern_combined_old.search(content):
+    content = pattern_combined_old.sub(f"onClick = {new_click_body}", content, count=1)
+    print("StatusCard onClick (dari patch Term lama) berhasil di-patch -> id.thre.Activity!")
+elif pattern_combined_upstream.search(content):
+    content = pattern_combined_upstream.sub(f"onClick = {new_click_body}", content, count=1)
+    print("StatusCard onClick (dari combinedClickable upstream) berhasil di-patch -> id.thre.Activity!")
+else:
+    print("Warning: Pola klik pada StatusCard di Home.kt tidak ditemukan!")
+
+home_path.write_text(content, encoding="utf-8")
+EOF
+fi
+
+# 8. Patch AboutCard.kt
+ABOUT_KT="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/component/AboutCard.kt"
+if [ -f "$ABOUT_KT" ]; then
+    echo "Patching AboutCard.kt..."
+    python3 - << 'EOF'
+from pathlib import Path
+
+about_path = Path("ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/component/AboutCard.kt")
+content = about_path.read_text(encoding="utf-8")
+
+content = content.replace(
+    "stringResource(id = R.string.app_name)",
+    "stringResource(id = R.string.aaa_app_name)"
+).replace(
+    "https://github.com/KernelSU-Next/KernelSU-Next",
+    "https://github.com/ThRE-Team/KernelSU-Next"
+)
+
+about_path.write_text(content, encoding="utf-8")
+print("AboutCard.kt berhasil di-patch!")
+EOF
+fi
+
+# 9. Verifikasi hasil injeksi di log
+echo "Verifying injected permissions & manifest entries:"
+grep -n "uses-permission" "$TARGET_MANIFEST"
+grep -n "id.thre" "$TARGET_MANIFEST"
+echo "N-Term integration completed successfully!"
