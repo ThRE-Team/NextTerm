@@ -61,3 +61,9 @@
                 android:name="android.view.im"
                 android:resource="@xml/method" />
         </service>
+        <activity
+            android:name="id.thre.apps.WeaveActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_weave_launcher"
+            android:roundIcon="@mipmap/ic_weave_launcher"
+            android:label="Weave" />
