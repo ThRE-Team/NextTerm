@@ -42,9 +42,9 @@ internal const val LIST_MODE_ALL = 0
 internal const val LIST_MODE_DIRS_ONLY = 1
 internal const val LIST_MODE_FILES_ONLY = 2
 
-internal const val FM_MODE_CLOSED = 0
-internal const val FM_MODE_SPLIT = 1
-internal const val FM_MODE_FULL = 2
+const val FM_MODE_CLOSED = 0
+const val FM_MODE_SPLIT = 1
+const val FM_MODE_FULL = 2
 
 internal const val MAX_BUFFER_CHARS = 32000
 internal const val TRIM_BUFFER_CHARS = 8000

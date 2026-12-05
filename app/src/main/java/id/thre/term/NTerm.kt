@@ -117,13 +117,22 @@ private val NoOpBringIntoViewSpec = object : BringIntoViewSpec {
 }
 
 @Composable
-fun NTermScreen(onBack: (() -> Unit)? = null) {
-    NTermScreenStandalone(onBack = onBack)
+fun NTermScreen(
+    initialFmMode: Int = FM_MODE_CLOSED,
+    onBack: (() -> Unit)? = null
+) {
+    NTermScreenStandalone(
+        initialFmMode = initialFmMode,
+        onBack = onBack
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
+fun NTermScreenStandalone(
+    initialFmMode: Int = FM_MODE_CLOSED,
+    onBack: (() -> Unit)? = null
+) {
     var editingEntry by remember { mutableStateOf<NextTermFmEntry?>(null) }
     val mediaController = remember { NextMediaController() }
     var isMediaExpanded by remember { mutableStateOf(true) }
@@ -200,7 +209,7 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
     val activeSession = sessions.getOrElse(activeTabIndex) { sessions.first() }
 
     // 3-Mode File Manager State: Closed -> Split -> Fullscreen
-    var fmMode by remember { mutableIntStateOf(FM_MODE_CLOSED) }
+    var fmMode by remember { mutableIntStateOf(initialFmMode) }
     var isVerticalSplit by remember { mutableStateOf(false) }
     val fmEntries = remember { mutableStateListOf<NextTermFmEntry>() }
     val fmNavHistory = remember { mutableStateListOf<String>() }
@@ -567,6 +576,9 @@ fun NTermScreenStandalone(onBack: (() -> Unit)? = null) {
     DisposableEffect(Unit) {
         val autoSu = termPrefs.getBoolean(KEY_AUTO_SU, true)
         startShellSession(sessions.first(), autoSu, true, false)
+        if (initialFmMode != FM_MODE_CLOSED) {
+        refreshFileManager(sessions.first().currentDir, autoSu)
+        }
 
         onDispose {
             mediaController.stopAndClose()
