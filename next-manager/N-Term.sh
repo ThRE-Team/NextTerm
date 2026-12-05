@@ -95,6 +95,18 @@ cp -r "$TERM_REPO/app/src/main/java/id/thre" "$KSU_MANAGER/app/src/main/java/id/
 find "$KSU_MANAGER/app/src/main/java/id/thre" -type f -name "*.kt" -exec sed -i \
     's/import id\.thre\.R/import com.rifsxd.ksunext.R/g' {} +
 
+# 5.5. Salin file UI kustom Next Manager (Next*Screen) ke ui/screen KernelSU-Next
+NEXT_UI_SRC="$TERM_REPO/next-manager/ui"
+NEXT_UI_DEST="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/screen"
+
+if [ -d "$NEXT_UI_SRC" ]; then
+    echo "Copying custom Next Manager UI screens to com/rifsxd/ksunext/ui/screen..."
+    mkdir -p "$NEXT_UI_DEST"
+    cp -r "$NEXT_UI_SRC/"* "$NEXT_UI_DEST/"
+else
+    echo "Warning: $NEXT_UI_SRC tidak ditemukan, melewati penyalinan UI Next Manager."
+fi
+
 # 6. Salin resource ikon, mipmap adaptive icon, dan XML keyboard (tanpa menimpa file bawaan KSU)
 echo "Copying drawable, mipmap, and xml resources..."
 mkdir -p "$KSU_MANAGER/app/src/main/res/drawable" \
@@ -200,6 +212,123 @@ content = content.replace(
 about_path.write_text(content, encoding="utf-8")
 print("AboutCard.kt berhasil di-patch!")
 EOF
+fi
+
+# 8.5. Patch 9 Screen (import + redirect ke Next*Screen saat isNextHomeStyle() aktif)
+SCREEN_DIR="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/screen"
+if [ -d "$SCREEN_DIR" ]; then
+    echo "Patching N-Screen imports & redirects..."
+    python3 - << 'EOF'
+from pathlib import Path
+import re
+
+screen_dir = Path("ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen")
+
+targets = [
+    ("Customization.kt", "CustomizationScreen", "NextCustomizationScreen"),
+    ("Home.kt",          "HomeScreen",          "NextHomeScreen"),
+    ("Install.kt",       "InstallScreen",       "NextInstallScreen"),
+    ("MetaModule.kt",    "MetaModuleScreen",    "NextMetaModuleScreen"),
+    ("Module.kt",        "ModuleScreen",        "NextModuleScreen"),
+    ("ModuleRepo.kt",    "ModuleRepoScreen",    "NextModuleRepoScreen"),
+    ("Settings.kt",      "SettingScreen",       "NextSettingScreen"),
+    ("SuLog.kt",         "SulogScreen",         "NextSulogScreen"),
+    ("SuperUser.kt",     "SuperUserScreen",     "NextSuperUserScreen"),
+]
+
+for filename, orig_fn, next_fn in targets:
+    file_path = screen_dir / filename
+    if not file_path.exists():
+        print(f"Warning: {filename} tidak ditemukan, melewati...")
+        continue
+
+    content = file_path.read_text(encoding="utf-8")
+
+    if "isNextHomeStyle()" in content:
+        print(f"Skip: {filename} sudah di-patch.")
+        continue
+
+    # 1. Tambahkan import (khusus SuLog.kt ikut sertakan NextSulogScreen)
+    extra_imports = "import id.thre.ui.isNextHomeStyle\n"
+    if filename == "SuLog.kt":
+        extra_imports = (
+            "import com.rifsxd.ksunext.ui.screen.NextSulogScreen\n"
+            + extra_imports
+        )
+
+    content, imp_count = re.subn(
+        r"((?:^import [^\n]+\n)+)",
+        r"\1" + extra_imports,
+        content,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    if imp_count == 0:
+        raise RuntimeError(f"Blok import tidak ditemukan di {filename}")
+
+    # 2. Sisipkan redirect di awal fungsi *Screen(navigator: DestinationsNavigator)
+    redirect_block = (
+        f"    if (isNextHomeStyle()) {{\n"
+        f"        {next_fn}(navigator)\n"
+        f"        return\n"
+        f"    }}\n"
+    )
+    fn_pattern = re.compile(
+        rf"(fun\s+{orig_fn}\s*\(\s*navigator\s*:\s*DestinationsNavigator\s*\)\s*\{{\s*\n)"
+    )
+    content, fn_count = fn_pattern.subn(r"\1" + redirect_block, content, count=1)
+    if fn_count == 0:
+        raise RuntimeError(f"Fungsi {orig_fn} tidak ditemukan di {filename}")
+
+    file_path.write_text(content, encoding="utf-8")
+    print(f"Patched {filename} -> {next_fn}")
+EOF
+fi
+
+# 8.6. Patch MainActivity.kt (Fix Wallpaper BG: import Color & Scaffold containerColor = Color.Transparent)
+MAIN_ACTIVITY_KT="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/MainActivity.kt"
+if [ -f "$MAIN_ACTIVITY_KT" ]; then
+    echo "Patching MainActivity.kt for transparent Scaffold wallpaper background..."
+    python3 - << 'EOF'
+from pathlib import Path
+import re
+
+main_act_path = Path("ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/MainActivity.kt")
+content = main_act_path.read_text(encoding="utf-8")
+
+# 1. Pastikan import androidx.compose.ui.graphics.Color tersedia
+if "import androidx.compose.ui.graphics.Color" not in content:
+    if "import androidx.compose.ui.graphics.graphicsLayer" in content:
+        content = content.replace(
+            "import androidx.compose.ui.graphics.graphicsLayer",
+            "import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.graphics.graphicsLayer",
+            1,
+        )
+    else:
+        content, imp_count = re.subn(
+            r"((?:^import [^\n]+\n)+)",
+            r"\1import androidx.compose.ui.graphics.Color\n",
+            content,
+            count=1,
+            flags=re.MULTILINE,
+        )
+        if imp_count == 0:
+            raise RuntimeError("Blok import tidak ditemukan di MainActivity.kt")
+
+# 2. Tambahkan containerColor = Color.Transparent pada Scaffold utama
+target_line = "contentWindowInsets = WindowInsets(0, 0, 0, 0)"
+replacement_line = "containerColor = Color.Transparent,\n                            contentWindowInsets = WindowInsets(0, 0, 0, 0)"
+
+if "containerColor = Color.Transparent" not in content:
+    if target_line not in content:
+        raise RuntimeError("Baris contentWindowInsets = WindowInsets(0, 0, 0, 0) tidak ditemukan di MainActivity.kt")
+    content = content.replace(target_line, replacement_line, 1)
+
+main_act_path.write_text(content, encoding="utf-8")
+print("MainActivity.kt berhasil di-patch (Fix Wallpaper BG)!")
+EOF
+else
+    echo "Warning: $MAIN_ACTIVITY_KT tidak ditemukan, melewati patch MainActivity.kt."
 fi
 
 # 9. Verifikasi hasil injeksi di log
