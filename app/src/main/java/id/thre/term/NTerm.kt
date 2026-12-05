@@ -21,6 +21,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
@@ -59,6 +60,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -67,6 +69,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -1225,22 +1228,48 @@ fun NTermScreenStandalone(
                             }
                         }
 
-                        // 3-Mode File Manager Toggle: Closed -> Split -> Fullscreen -> Closed
-                        IconButton(
-                            onClick = {
-                                fmMode = (fmMode + 1) % 3
-                                if (fmMode != FM_MODE_CLOSED) {
-                                    hideKeyboardCompletely()
-                                    refreshFileManager(activeSession.currentDir, activeSession.isRootShell)
-                                } else {
-                                    fmNavHistory.clear()
-                                }
-                            },
-                            modifier = Modifier.size(38.dp)
+                        // File Manager Mode Switch:
+                        // - Tap: Toggle Split (Split <-> Closed / Full -> Split)
+                        // - Long Tap: Toggle Single Fullscreen (FM Full <-> Term Only)
+                        val haptics = LocalHapticFeedback.current
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .combinedClickable(
+                                    onClick = {
+                                        fmMode = if (fmMode == FM_MODE_SPLIT) {
+                                            FM_MODE_CLOSED
+                                        } else {
+                                            FM_MODE_SPLIT
+                                        }
+                                        if (fmMode != FM_MODE_CLOSED) {
+                                            hideKeyboardCompletely()
+                                            refreshFileManager(activeSession.currentDir, activeSession.isRootShell)
+                                        } else {
+                                            fmNavHistory.clear()
+                                        }
+                                    },
+                                    onLongClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        fmMode = if (fmMode == FM_MODE_FULL) {
+                                            FM_MODE_CLOSED
+                                        } else {
+                                            FM_MODE_FULL
+                                        }
+                                        if (fmMode != FM_MODE_CLOSED) {
+                                            hideKeyboardCompletely()
+                                            refreshFileManager(activeSession.currentDir, activeSession.isRootShell)
+                                        } else {
+                                            fmNavHistory.clear()
+                                        }
+                                    }
+                                )
                         ) {
                             Icon(
                                 imageVector = if (fmMode != FM_MODE_CLOSED) Icons.Filled.FolderOpen else Icons.Filled.Folder,
-                                contentDescription = "File Manager Mode",
+                                contentDescription = "File Manager Mode (Tap: Split, Long Tap: Single FM/Term)",
                                 tint = when (fmMode) {
                                     FM_MODE_SPLIT -> TermDirBlue
                                     FM_MODE_FULL -> TermGeminiMint
