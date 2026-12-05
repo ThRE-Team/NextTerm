@@ -1723,6 +1723,7 @@ fun NTermScreenStandalone(
                 )
 
                 // Bottom Action Bar: Paste | Copy | History | Clear | Send
+                if (fmMode != FM_MODE_FULL) {
                 Surface(
                     shape = CircleShape,
                     border = effectiveMenuBorder,
@@ -2052,7 +2053,7 @@ fun NTermScreenStandalone(
                             )
                         }
                     }
-                }
+                }}
             }
         }
     }
