@@ -7,6 +7,7 @@ package id.thre.apps
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,7 +37,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatIndentDecrease
 import androidx.compose.material.icons.automirrored.filled.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.filled.Redo
@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TextDecrease
 import androidx.compose.material.icons.filled.TextIncrease
 import androidx.compose.material3.AlertDialog
@@ -63,8 +64,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,9 +76,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -108,13 +114,29 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private const val EDITOR_PREFS_NAME = "thre_text_editor_prefs"
 private const val KEY_SHOW_LINE_NUMBERS = "show_line_numbers"
 private const val KEY_WORD_WRAP = "word_wrap"
 private const val KEY_FONT_SIZE = "font_size_sp"
 private const val KEY_SELECT_BLOCK_MODE = "select_block_mode"
+private const val KEY_SHOW_TOOLBAR = "show_toolbar"
+private const val KEY_TOOLBAR_HELPER_MODE = "toolbar_helper_mode"
+private const val KEY_TOOLBAR_HELPER_CUSTOM = "toolbar_helper_custom"
 private const val DEFAULT_NEW_FILE_DIR = "/storage/emulated/0/NextTerm"
+
+private enum class ToolbarHelperMode(val id: String, val label: String) {
+    DEFAULT("default", "Default"),
+    CUSTOM("custom", "Custom"),
+    DISABLE("disable", "Disable");
+
+    companion object {
+        fun fromId(id: String?): ToolbarHelperMode {
+            return entries.firstOrNull { it.id == id } ?: DEFAULT
+        }
+    }
+}
 
 private val QuickEditorSymbols = listOf(
     "{" to "{",
@@ -133,6 +155,18 @@ private val QuickEditorSymbols = listOf(
     "\\" to "\\",
     ";" to ";"
 )
+
+private val DefaultCustomHelperText = QuickEditorSymbols.joinToString(" ") { it.first }
+
+private fun parseCustomHelperItems(raw: String): List<Pair<String, String>> {
+    return raw.trim()
+        .split(Regex("\\s+"))
+        .filter { it.isNotEmpty() }
+        .map { token ->
+            val insertion = if (token == "@@") "@@ " else token
+            token to insertion
+        }
+}
 
 private fun generateDefaultNoteName(): String {
     val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
@@ -331,6 +365,17 @@ fun EditTextScreen(
 
     val visualConfig = rememberNextVisualConfig()
     val cardBorder = rememberNextBorder()
+    val effectiveMenuBorder = cardBorder ?: BorderStroke(
+        1.dp,
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    )
+    val dropdownContainerColor = if (visualConfig.hasCustomBg) {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+            alpha = visualConfig.surfaceOpacity.coerceIn(0.70f, 0.96f)
+        )
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
 
     var showLineNumbers by remember {
         mutableStateOf(prefs.getBoolean(KEY_SHOW_LINE_NUMBERS, true))
@@ -349,6 +394,25 @@ fun EditTextScreen(
         )
     }
     var showSelectModeMenu by remember { mutableStateOf(false) }
+
+    var showToolbar by remember {
+        mutableStateOf(prefs.getBoolean(KEY_SHOW_TOOLBAR, true))
+    }
+    var toolbarHelperMode by remember {
+        mutableStateOf(
+            ToolbarHelperMode.fromId(
+                prefs.getString(KEY_TOOLBAR_HELPER_MODE, ToolbarHelperMode.DEFAULT.id)
+            )
+        )
+    }
+    var customHelperRaw by remember {
+        mutableStateOf(
+            prefs.getString(KEY_TOOLBAR_HELPER_CUSTOM, DefaultCustomHelperText)
+                ?: DefaultCustomHelperText
+        )
+    }
+    var showSettingsMenu by remember { mutableStateOf(false) }
+    var showCustomHelperDialog by remember { mutableStateOf(false) }
 
     var usedRootAccess by remember(isRoot) { mutableStateOf(isRoot) }
     var showDiscardDialog by remember { mutableStateOf(false) }
@@ -476,6 +540,70 @@ fun EditTextScreen(
         fieldValue = next
     }
 
+    if (showCustomHelperDialog) {
+        var customInput by remember(customHelperRaw) { mutableStateOf(customHelperRaw) }
+        AlertDialog(
+            onDismissRequest = { showCustomHelperDialog = false },
+            title = { Text("Custom Toolbar Helper") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Enter symbols or helper text separated by spaces or new lines:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = customInput,
+                        onValueChange = { customInput = it },
+                        minLines = 2,
+                        maxLines = 5,
+                        label = { Text("Helper items") },
+                        placeholder = { Text("{ } ( ) [ ] = + - / ;") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val cleaned = customInput.trim()
+                        if (cleaned.isEmpty()) {
+                            Toast.makeText(
+                                context,
+                                "Helper text cannot be empty",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            customHelperRaw = cleaned
+                            toolbarHelperMode = ToolbarHelperMode.CUSTOM
+                            prefs.edit()
+                                .putString(KEY_TOOLBAR_HELPER_CUSTOM, cleaned)
+                                .putString(KEY_TOOLBAR_HELPER_MODE, ToolbarHelperMode.CUSTOM.id)
+                                .apply()
+                            showCustomHelperDialog = false
+                        }
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            customInput = DefaultCustomHelperText
+                        }
+                    ) {
+                        Text("Default")
+                    }
+                    TextButton(onClick = { showCustomHelperDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            }
+        )
+    }
+
     if (showNameInputDialog) {
         var nameInput by remember(draftNewFileName) { mutableStateOf(draftNewFileName) }
         AlertDialog(
@@ -592,6 +720,67 @@ fun EditTextScreen(
     val verticalScrollState = rememberScrollState()
     val horizontalScrollState = rememberScrollState()
 
+    // Auto-scroll viewport to follow cursor while typing or adding lines
+    LaunchedEffect(fieldValue.selection, fieldValue.text, textLayoutResult) {
+        val layout = textLayoutResult ?: return@LaunchedEffect
+        if (layout.layoutInput.text.length != fieldValue.text.length) return@LaunchedEffect
+
+        val cursorOffset = fieldValue.selection.end.coerceIn(0, layout.layoutInput.text.length)
+        val cursorRect = layout.getCursorRect(cursorOffset)
+        val vPadPx = with(density) { 12.dp.toPx() }
+        val hPadPx = with(density) { 10.dp.toPx() }
+
+        val vViewport = verticalScrollState.viewportSize
+        if (vViewport > 0) {
+            val cursorTop = cursorRect.top + vPadPx
+            val cursorBottom = cursorRect.bottom + vPadPx * 2f
+            val currentScrollY = verticalScrollState.value
+            if (cursorBottom > currentScrollY + vViewport) {
+                val targetY = (cursorBottom - vViewport)
+                    .roundToInt()
+                    .coerceIn(0, verticalScrollState.maxValue)
+                verticalScrollState.scrollTo(targetY)
+            } else if (cursorTop < currentScrollY) {
+                val targetY = (cursorTop - vPadPx)
+                    .roundToInt()
+                    .coerceIn(0, verticalScrollState.maxValue)
+                verticalScrollState.scrollTo(targetY)
+            }
+        }
+
+        if (!wordWrap) {
+            val hViewport = horizontalScrollState.viewportSize
+            if (hViewport > 0) {
+                val cursorRight = cursorRect.right + hPadPx * 2f
+                val cursorLeft = cursorRect.left
+                val currentScrollX = horizontalScrollState.value
+                if (cursorRight > currentScrollX + hViewport) {
+                    val targetX = (cursorRight - hViewport)
+                        .roundToInt()
+                        .coerceIn(0, horizontalScrollState.maxValue)
+                    horizontalScrollState.scrollTo(targetX)
+                } else if (cursorLeft < currentScrollX) {
+                    val targetX = cursorLeft
+                        .roundToInt()
+                        .coerceIn(0, horizontalScrollState.maxValue)
+                    horizontalScrollState.scrollTo(targetX)
+                }
+            }
+        }
+    }
+
+    val activeHelperSymbols = remember(toolbarHelperMode, customHelperRaw) {
+        when (toolbarHelperMode) {
+            ToolbarHelperMode.DEFAULT -> QuickEditorSymbols
+            ToolbarHelperMode.CUSTOM -> parseCustomHelperItems(customHelperRaw).ifEmpty {
+                QuickEditorSymbols
+            }
+            ToolbarHelperMode.DISABLE -> emptyList()
+        }
+    }
+
+    val isCustomHelperActive = toolbarHelperMode == ToolbarHelperMode.CUSTOM
+
     val subtitleText = buildString {
         if (usedRootAccess) append("[su] ")
         if (!activeFilePath.isNullOrBlank()) {
@@ -635,7 +824,7 @@ fun EditTextScreen(
                                 modifier = Modifier.size(19.dp)
                             )
                         }
-    
+
                         IconButton(
                             onClick = { saveFile() },
                             modifier = Modifier.size(38.dp)
@@ -650,6 +839,125 @@ fun EditTextScreen(
                                 },
                                 modifier = Modifier.size(19.dp)
                             )
+                        }
+
+                        Box {
+                            IconButton(
+                                onClick = { showSettingsMenu = true },
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
+                                    contentDescription = "Editor Settings",
+                                    tint = if (isCustomHelperActive) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        textColor
+                                    },
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = showSettingsMenu,
+                                onDismissRequest = { showSettingsMenu = false },
+                                shape = RoundedCornerShape(16.dp),
+                                border = effectiveMenuBorder,
+                                containerColor = dropdownContainerColor
+                            ) {
+                                // Option 1: Enable / Disable Toolbar
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (showToolbar) "Disable Toolbar" else "Enable Toolbar",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontFamily = FontFamily.Default,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    trailingIcon = if (showToolbar) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        showToolbar = !showToolbar
+                                        prefs.edit()
+                                            .putBoolean(KEY_SHOW_TOOLBAR, showToolbar)
+                                            .apply()
+                                        showSettingsMenu = false
+                                    }
+                                )
+
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(vertical = 4.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                )
+
+                                // Option 2: Helper Text Mode (Default, Custom, Disable)
+                                Text(
+                                    text = "Helper Text",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Default,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                )
+
+                                ToolbarHelperMode.entries.forEach { option ->
+                                    val isSelected = option == toolbarHelperMode
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = option.label,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontFamily = FontFamily.Default,
+                                                fontWeight = if (isSelected) {
+                                                    FontWeight.Bold
+                                                } else {
+                                                    FontWeight.Normal
+                                                },
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                }
+                                            )
+                                        },
+                                        trailingIcon = if (isSelected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        onClick = {
+                                            showSettingsMenu = false
+                                            if (option == ToolbarHelperMode.CUSTOM) {
+                                                showCustomHelperDialog = true
+                                            } else {
+                                                toolbarHelperMode = option
+                                                prefs.edit()
+                                                    .putString(KEY_TOOLBAR_HELPER_MODE, option.id)
+                                                    .apply()
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 )
@@ -748,7 +1056,7 @@ fun EditTextScreen(
                             }
                         }
 
-                        val fieldModifier = if (wordWrap) {
+                        val baseFieldModifier = if (wordWrap) {
                             Modifier
                                 .weight(1f)
                                 .padding(horizontal = 10.dp, vertical = 12.dp)
@@ -756,6 +1064,98 @@ fun EditTextScreen(
                             Modifier
                                 .horizontalScroll(horizontalScrollState)
                                 .padding(horizontal = 10.dp, vertical = 12.dp)
+                        }
+
+                        val fieldModifier = baseFieldModifier.onPreviewKeyEvent { keyEvent ->
+                            if (keyEvent.type != KeyEventType.KeyDown) {
+                                return@onPreviewKeyEvent false
+                            }
+                            when (keyEvent.key) {
+                                Key.MoveHome -> {
+                                    val newSelection = if (keyEvent.isShiftPressed) {
+                                        TextRange(fieldValue.selection.start, 0)
+                                    } else {
+                                        TextRange(0)
+                                    }
+                                    fieldValue = fieldValue.copy(selection = newSelection)
+                                    scope.launch {
+                                        verticalScrollState.scrollTo(0)
+                                        horizontalScrollState.scrollTo(0)
+                                    }
+                                    true
+                                }
+
+                                Key.MoveEnd -> {
+                                    val endOffset = fieldValue.text.length
+                                    val newSelection = if (keyEvent.isShiftPressed) {
+                                        TextRange(fieldValue.selection.start, endOffset)
+                                    } else {
+                                        TextRange(endOffset)
+                                    }
+                                    fieldValue = fieldValue.copy(selection = newSelection)
+                                    scope.launch {
+                                        verticalScrollState.scrollTo(verticalScrollState.maxValue)
+                                    }
+                                    true
+                                }
+
+                                Key.PageUp -> {
+                                    val viewportH = verticalScrollState.viewportSize.toFloat()
+                                    val stepPx = if (viewportH > 0f) viewportH * 0.85f else 400f
+                                    val layout = textLayoutResult
+                                    if (layout != null && layout.layoutInput.text.length == fieldValue.text.length) {
+                                        val curOffset = fieldValue.selection.end.coerceIn(0, fieldValue.text.length)
+                                        val curLine = layout.getLineForOffset(curOffset)
+                                        val curX = layout.getHorizontalPosition(curOffset, usePrimaryDirection = true)
+                                        val targetY = (layout.getLineTop(curLine) - stepPx).coerceAtLeast(0f)
+                                        val targetLine = layout.getLineForVerticalPosition(targetY)
+                                        val lineMidY = (layout.getLineTop(targetLine) + layout.getLineBottom(targetLine)) / 2f
+                                        val newOffset = layout.getOffsetForPosition(Offset(curX, lineMidY))
+                                        val newSelection = if (keyEvent.isShiftPressed) {
+                                            TextRange(fieldValue.selection.start, newOffset)
+                                        } else {
+                                            TextRange(newOffset)
+                                        }
+                                        fieldValue = fieldValue.copy(selection = newSelection)
+                                    }
+                                    scope.launch {
+                                        val targetScroll = (verticalScrollState.value - stepPx.roundToInt())
+                                            .coerceIn(0, verticalScrollState.maxValue)
+                                        verticalScrollState.scrollTo(targetScroll)
+                                    }
+                                    true
+                                }
+
+                                Key.PageDown -> {
+                                    val viewportH = verticalScrollState.viewportSize.toFloat()
+                                    val stepPx = if (viewportH > 0f) viewportH * 0.85f else 400f
+                                    val layout = textLayoutResult
+                                    if (layout != null && layout.layoutInput.text.length == fieldValue.text.length) {
+                                        val curOffset = fieldValue.selection.end.coerceIn(0, fieldValue.text.length)
+                                        val curLine = layout.getLineForOffset(curOffset)
+                                        val curX = layout.getHorizontalPosition(curOffset, usePrimaryDirection = true)
+                                        val targetY = (layout.getLineTop(curLine) + stepPx)
+                                            .coerceAtMost(layout.size.height.toFloat())
+                                        val targetLine = layout.getLineForVerticalPosition(targetY)
+                                        val lineMidY = (layout.getLineTop(targetLine) + layout.getLineBottom(targetLine)) / 2f
+                                        val newOffset = layout.getOffsetForPosition(Offset(curX, lineMidY))
+                                        val newSelection = if (keyEvent.isShiftPressed) {
+                                            TextRange(fieldValue.selection.start, newOffset)
+                                        } else {
+                                            TextRange(newOffset)
+                                        }
+                                        fieldValue = fieldValue.copy(selection = newSelection)
+                                    }
+                                    scope.launch {
+                                        val targetScroll = (verticalScrollState.value + stepPx.roundToInt())
+                                            .coerceIn(0, verticalScrollState.maxValue)
+                                        verticalScrollState.scrollTo(targetScroll)
+                                    }
+                                    true
+                                }
+
+                                else -> false
+                            }
                         }
 
                         BasicTextField(
@@ -780,302 +1180,309 @@ fun EditTextScreen(
                     }
                 }
 
-                NextCard(
-                    cornerRadius = 16.dp,
-                    border = cardBorder,
-                    containerColor = editorSurfaceColor,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    if (undoStack.isNotEmpty()) {
-                                        val prev = undoStack.removeAt(undoStack.lastIndex)
-                                        redoStack.add(fieldValue)
-                                        fieldValue = prev
-                                    }
-                                },
-                                enabled = undoStack.isNotEmpty(),
-                                modifier = Modifier.size(36.dp)
+                if (showToolbar) {
+                    NextCard(
+                        cornerRadius = 16.dp,
+                        border = cardBorder,
+                        containerColor = editorSurfaceColor,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Undo,
-                                    contentDescription = "Undo",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    if (redoStack.isNotEmpty()) {
-                                        val next = redoStack.removeAt(redoStack.lastIndex)
-                                        undoStack.add(fieldValue)
-                                        fieldValue = next
-                                    }
-                                },
-                                enabled = redoStack.isNotEmpty(),
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Redo,
-                                    contentDescription = "Redo",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    wordWrap = !wordWrap
-                                    prefs.edit().putBoolean(KEY_WORD_WRAP, wordWrap).apply()
-                                },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.WrapText,
-                                    contentDescription = "Toggle Word Wrap",
-                                    tint = if (wordWrap) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        subTextColor
+                                IconButton(
+                                    onClick = {
+                                        if (undoStack.isNotEmpty()) {
+                                            val prev = undoStack.removeAt(undoStack.lastIndex)
+                                            redoStack.add(fieldValue)
+                                            fieldValue = prev
+                                        }
                                     },
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    fontSizeSp = (fontSizeSp - 1f).coerceIn(11f, 22f)
-                                    prefs.edit().putFloat(KEY_FONT_SIZE, fontSizeSp).apply()
-                                },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.TextDecrease,
-                                    contentDescription = "Decrease Font Size",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    fontSizeSp = (fontSizeSp + 1f).coerceIn(11f, 22f)
-                                    prefs.edit().putFloat(KEY_FONT_SIZE, fontSizeSp).apply()
-                                },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.TextIncrease,
-                                    contentDescription = "Increase Font Size",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = { updateTextWithHistory(applyBlockIndent(fieldValue)) },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.FormatIndentIncrease,
-                                    contentDescription = "Indent (Tab)",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = { updateTextWithHistory(applyBlockOutdent(fieldValue)) },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.FormatIndentDecrease,
-                                    contentDescription = "Outdent (Shift+Tab)",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            Box {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .combinedClickable(
-                                            onClick = {
-                                                fieldValue = smartSelectOrSelectAll(
-                                                    current = fieldValue,
-                                                    mode = selectMode,
-                                                    fileName = fileName
-                                                )
-                                            },
-                                            onLongClick = {
-                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                showSelectModeMenu = true
-                                            }
-                                        )
+                                    enabled = undoStack.isNotEmpty(),
+                                    modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.SelectAll,
-                                        contentDescription = "Select All / Smart Block Select (${selectMode.label})",
-                                        tint = if (!fieldValue.selection.collapsed) {
+                                        imageVector = Icons.AutoMirrored.Filled.Undo,
+                                        contentDescription = "Undo",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        if (redoStack.isNotEmpty()) {
+                                            val next = redoStack.removeAt(redoStack.lastIndex)
+                                            undoStack.add(fieldValue)
+                                            fieldValue = next
+                                        }
+                                    },
+                                    enabled = redoStack.isNotEmpty(),
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Redo,
+                                        contentDescription = "Redo",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        wordWrap = !wordWrap
+                                        prefs.edit().putBoolean(KEY_WORD_WRAP, wordWrap).apply()
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.WrapText,
+                                        contentDescription = "Toggle Word Wrap",
+                                        tint = if (wordWrap) {
                                             MaterialTheme.colorScheme.primary
                                         } else {
-                                            textColor
+                                            subTextColor
                                         },
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
 
-                                DropdownMenu(
-                                    expanded = showSelectModeMenu,
-                                    onDismissRequest = { showSelectModeMenu = false },
-                                    modifier = Modifier.heightIn(max = 320.dp)
+                                IconButton(
+                                    onClick = {
+                                        fontSizeSp = (fontSizeSp - 1f).coerceIn(11f, 22f)
+                                        prefs.edit().putFloat(KEY_FONT_SIZE, fontSizeSp).apply()
+                                    },
+                                    modifier = Modifier.size(36.dp)
                                 ) {
-                                    SelectBlockMode.entries.forEach { option ->
-                                        val isSelected = option == selectMode
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = option.label,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    fontFamily = FontFamily.Default,
-                                                    fontWeight = if (isSelected) {
-                                                        FontWeight.Bold
-                                                    } else {
-                                                        FontWeight.Normal
-                                                    },
-                                                    color = if (isSelected) {
-                                                        MaterialTheme.colorScheme.primary
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurface
-                                                    }
-                                                )
-                                            },
-                                            trailingIcon = if (isSelected) {
-                                                {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.Check,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                            onClick = {
-                                                selectMode = option
-                                                prefs.edit()
-                                                    .putString(KEY_SELECT_BLOCK_MODE, option.id)
-                                                    .apply()
-                                                showSelectModeMenu = false
-                                                if (!fieldValue.selection.collapsed) {
+                                    Icon(
+                                        imageVector = Icons.Filled.TextDecrease,
+                                        contentDescription = "Decrease Font Size",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        fontSizeSp = (fontSizeSp + 1f).coerceIn(11f, 22f)
+                                        prefs.edit().putFloat(KEY_FONT_SIZE, fontSizeSp).apply()
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.TextIncrease,
+                                        contentDescription = "Increase Font Size",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = { updateTextWithHistory(applyBlockIndent(fieldValue)) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.FormatIndentIncrease,
+                                        contentDescription = "Indent (Tab)",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = { updateTextWithHistory(applyBlockOutdent(fieldValue)) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.FormatIndentDecrease,
+                                        contentDescription = "Outdent (Shift+Tab)",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                Box {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .combinedClickable(
+                                                onClick = {
                                                     fieldValue = smartSelectOrSelectAll(
                                                         current = fieldValue,
-                                                        mode = option,
+                                                        mode = selectMode,
                                                         fileName = fileName
                                                     )
-                                                } else {
-                                                    Toast.makeText(
-                                                        context,
-                                                        "Select mode: ${option.label}",
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
+                                                },
+                                                onLongClick = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    showSelectModeMenu = true
                                                 }
-                                            }
+                                            )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.SelectAll,
+                                            contentDescription = "Select All / Smart Block Select (${selectMode.label})",
+                                            tint = if (!fieldValue.selection.collapsed) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                textColor
+                                            },
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
+
+                                    DropdownMenu(
+                                        expanded = showSelectModeMenu,
+                                        onDismissRequest = { showSelectModeMenu = false },
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = effectiveMenuBorder,
+                                        containerColor = dropdownContainerColor,
+                                        modifier = Modifier.heightIn(max = 320.dp)
+                                    ) {
+                                        SelectBlockMode.entries.forEach { option ->
+                                            val isSelected = option == selectMode
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = option.label,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontFamily = FontFamily.Default,
+                                                        fontWeight = if (isSelected) {
+                                                            FontWeight.Bold
+                                                        } else {
+                                                            FontWeight.Normal
+                                                        },
+                                                        color = if (isSelected) {
+                                                            MaterialTheme.colorScheme.primary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        }
+                                                    )
+                                                },
+                                                trailingIcon = if (isSelected) {
+                                                    {
+                                                        Icon(
+                                                            imageVector = Icons.Filled.Check,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                                onClick = {
+                                                    selectMode = option
+                                                    prefs.edit()
+                                                        .putString(KEY_SELECT_BLOCK_MODE, option.id)
+                                                        .apply()
+                                                    showSelectModeMenu = false
+                                                    if (!fieldValue.selection.collapsed) {
+                                                        fieldValue = smartSelectOrSelectAll(
+                                                            current = fieldValue,
+                                                            mode = option,
+                                                            fileName = fileName
+                                                        )
+                                                    } else {
+                                                        Toast.makeText(
+                                                            context,
+                                                            "Select mode: ${option.label}",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        val selectedText = if (!fieldValue.selection.collapsed) {
+                                            val s = fieldValue.selection.min.coerceIn(0, fieldValue.text.length)
+                                            val e = fieldValue.selection.max.coerceIn(0, fieldValue.text.length)
+                                            fieldValue.text.substring(s, e)
+                                        } else {
+                                            fieldValue.text
+                                        }
+                                        clipboard.setText(AnnotatedString(selectedText))
+                                        Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.ContentCopy,
+                                        contentDescription = "Copy",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        val clipText = clipboard.getText()?.text.orEmpty()
+                                        if (clipText.isNotEmpty()) {
+                                            updateTextWithHistory(insertAtSelection(fieldValue, clipText))
+                                        }
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.ContentPaste,
+                                        contentDescription = "Paste",
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
 
-                            IconButton(
-                                onClick = {
-                                    val selectedText = if (!fieldValue.selection.collapsed) {
-                                        val s = fieldValue.selection.min.coerceIn(0, fieldValue.text.length)
-                                        val e = fieldValue.selection.max.coerceIn(0, fieldValue.text.length)
-                                        fieldValue.text.substring(s, e)
-                                    } else {
-                                        fieldValue.text
-                                    }
-                                    clipboard.setText(AnnotatedString(selectedText))
-                                    Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.ContentCopy,
-                                    contentDescription = "Copy",
-                                    modifier = Modifier.size(18.dp)
+                            if (toolbarHelperMode != ToolbarHelperMode.DISABLE && activeHelperSymbols.isNotEmpty()) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                                 )
-                            }
 
-                            IconButton(
-                                onClick = {
-                                    val clipText = clipboard.getText()?.text.orEmpty()
-                                    if (clipText.isNotEmpty()) {
-                                        updateTextWithHistory(insertAtSelection(fieldValue, clipText))
-                                    }
-                                },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.ContentPaste,
-                                    contentDescription = "Paste",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            QuickEditorSymbols.forEach { (label, symbol) ->
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+                                Row(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable {
-                                            updateTextWithHistory(insertAtSelection(fieldValue, symbol))
-                                        }
-                                        .then(
-                                            if (cardBorder != null) {
-                                                Modifier.border(
-                                                    width = cardBorder.width,
-                                                    brush = cardBorder.brush,
-                                                    shape = RoundedCornerShape(10.dp)
-                                                )
-                                            } else {
-                                                Modifier
-                                            }
-                                        )
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontFamily = FontFamily.Default,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = textColor,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
+                                    activeHelperSymbols.forEach { (label, symbol) ->
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    updateTextWithHistory(insertAtSelection(fieldValue, symbol))
+                                                }
+                                                .then(
+                                                    if (cardBorder != null) {
+                                                        Modifier.border(
+                                                            width = cardBorder.width,
+                                                            brush = cardBorder.brush,
+                                                            shape = RoundedCornerShape(10.dp)
+                                                        )
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontFamily = FontFamily.Default,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = textColor,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
