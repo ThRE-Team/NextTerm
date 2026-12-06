@@ -43,14 +43,18 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -95,6 +99,10 @@ import id.thre.limitless.IdentityScreen
 import id.thre.limitless.SocScreen
 import id.thre.term.FM_MODE_FULL
 import id.thre.term.NTermScreenStandalone
+import id.thre.tuner.CpuScreen
+import id.thre.tuner.GpuScreen
+import id.thre.tuner.IoNetScreen
+import id.thre.tuner.ZramScreen
 import id.thre.ui.EnjoyCustomizationSection
 import id.thre.ui.EnjoyTheme
 import id.thre.ui.NextBackgroundBox
@@ -114,6 +122,10 @@ private enum class LauncherRoute {
     EDITOR,
     FILE_MANAGER,
     FE_BINARY,
+    CPU,
+    ZRAM,
+    GPU,
+    IO_NET,
     IDENTITY,
     SOC,
     WEAVE
@@ -144,6 +156,10 @@ class Activity : ComponentActivity() {
                             onOpenEditor = { currentRoute = LauncherRoute.EDITOR },
                             onOpenFileManager = { currentRoute = LauncherRoute.FILE_MANAGER },
                             onOpenFEBinary = { currentRoute = LauncherRoute.FE_BINARY },
+                            onOpenCpu = { currentRoute = LauncherRoute.CPU },
+                            onOpenZram = { currentRoute = LauncherRoute.ZRAM },
+                            onOpenGpu = { currentRoute = LauncherRoute.GPU },
+                            onOpenIoNet = { currentRoute = LauncherRoute.IO_NET },
                             onOpenIdentity = { currentRoute = LauncherRoute.IDENTITY },
                             onOpenSoc = { currentRoute = LauncherRoute.SOC },
                             onOpenWeave = { currentRoute = LauncherRoute.WEAVE }
@@ -183,6 +199,30 @@ class Activity : ComponentActivity() {
 
                     LauncherRoute.FE_BINARY -> {
                         FEScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.CPU -> {
+                        CpuScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.ZRAM -> {
+                        ZramScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.GPU -> {
+                        GpuScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+                    
+                    LauncherRoute.IO_NET -> {
+                        IoNetScreen(
                             onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
@@ -429,6 +469,10 @@ private fun MainLauncherHomeScreen(
     onOpenEditor: () -> Unit,
     onOpenFileManager: () -> Unit,
     onOpenFEBinary: () -> Unit,
+    onOpenCpu: () -> Unit,
+    onOpenZram: () -> Unit,
+    onOpenGpu: () -> Unit,
+    onOpenIoNet: () -> Unit,
     onOpenIdentity: () -> Unit,
     onOpenSoc: () -> Unit,
     onOpenWeave: () -> Unit
@@ -519,7 +563,7 @@ private fun MainLauncherHomeScreen(
                     )
                 }
 
-                // Row 2: Kieboard & EditText
+                // Row 2: Kieboard & Note
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -549,7 +593,7 @@ private fun MainLauncherHomeScreen(
                     )
                 }
 
-                // Row 3: File Manager (left) & FE Binary (right)
+                // Row 3: File Manager & FE Binary
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -579,7 +623,67 @@ private fun MainLauncherHomeScreen(
                     )
                 }
 
-                // Row 4 (Conditional): Limitless Addon — shown only when kernel is supported
+                // Row 4: CPU & zRAM Kernel Tuner
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    LauncherModuleCard(
+                        title = "CPU",
+                        subtitle = "Governor & freq tuner",
+                        icon = Icons.Filled.DeveloperBoard,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenCpu,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    LauncherModuleCard(
+                        title = "zRAM",
+                        subtitle = "Swap size & compression",
+                        icon = Icons.Filled.SdStorage,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenZram,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Row 5: GPU & I/O TCP Kernel Tuner
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    LauncherModuleCard(
+                        title = "GPU",
+                        subtitle = "Clock, gov & power level",
+                        icon = Icons.Filled.GraphicEq,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenGpu,
+                        modifier = Modifier.weight(1f)
+                    )
+                
+                    LauncherModuleCard(
+                        title = "I/O & TCP",
+                        subtitle = "Scheduler & network",
+                        icon = Icons.Filled.Storage,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenIoNet,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Row X (Conditional): Limitless Addon — shown only when kernel is supported
                 AnimatedVisibility(visible = isLimitlessSupported) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
