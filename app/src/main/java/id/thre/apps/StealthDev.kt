@@ -817,8 +817,8 @@ private fun readDevOptionsState(): DevOptionsState {
     val script = """
         clean_set() {
             V=$(settings get "$1" "$2" 2>/dev/null)
-            [ "$V" = "null" ] && V=""
-            echo "$V"
+            [ "${'$'}V" = "null" ] && V=""
+            echo "${'$'}V"
         }
         echo "MASTER=$(clean_set global development_settings_enabled)"
         echo "ADB=$(clean_set global adb_enabled)"
