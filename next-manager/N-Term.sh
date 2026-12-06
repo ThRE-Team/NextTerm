@@ -117,6 +117,17 @@ cp -rn "$TERM_REPO/app/src/main/res/drawable/"* "$KSU_MANAGER/app/src/main/res/d
 cp -rn "$TERM_REPO/app/src/main/res/mipmap-anydpi-v26/"* "$KSU_MANAGER/app/src/main/res/mipmap-anydpi-v26/" 2>/dev/null || true
 cp -rn "$TERM_REPO/app/src/main/res/xml/"* "$KSU_MANAGER/app/src/main/res/xml/" 2>/dev/null || true
 
+# 6.5. Salin folder assets (assets/bin & asset bawaan ThRE lainnya) ke Next Manager
+ASSETS_SRC="$TERM_REPO/app/src/main/assets"
+ASSETS_DEST="$KSU_MANAGER/app/src/main/assets"
+if [ -d "$ASSETS_SRC" ]; then
+    echo "Copying bundled assets (assets/bin, etc.) to Next Manager..."
+    mkdir -p "$ASSETS_DEST"
+    cp -rf "$ASSETS_SRC/"* "$ASSETS_DEST/" 2>/dev/null || true
+else
+    echo "Warning: $ASSETS_SRC tidak ditemukan, melewati penyalinan assets."
+fi
+
 # 7. Patch Home.kt (TopBar label, StatusCard click -> id.thre.Activity, dan IssueReportCard links)
 HOME_KT="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/screen/Home.kt"
 if [ -f "$HOME_KT" ]; then
