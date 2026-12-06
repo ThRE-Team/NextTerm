@@ -25,7 +25,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,19 +36,27 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DeveloperMode
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Keyboard
@@ -60,6 +70,7 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,9 +78,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
@@ -118,6 +131,7 @@ import id.thre.ui.NextCard
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
 import java.io.File
+import java.util.Collections
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -143,6 +157,34 @@ private enum class LauncherRoute {
     WEAVE
 }
 
+private data class LauncherModuleSpec(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val route: LauncherRoute,
+    val requiresLimitless: Boolean = false
+)
+
+private val ALL_LAUNCHER_MODULES = listOf(
+    LauncherModuleSpec("TERMINAL", "N-Term", "Root shell & split FM", Icons.Filled.Terminal, LauncherRoute.TERMINAL),
+    LauncherModuleSpec("BACKUP", "Back-UP", "App & data backup", Icons.Filled.Archive, LauncherRoute.BACKUP),
+    LauncherModuleSpec("KIEBOARD", "Kieboard", "IME with extra keys", Icons.Filled.Keyboard, LauncherRoute.KIEBOARD),
+    LauncherModuleSpec("EDITOR", "Note", "Simple text editor", Icons.Filled.EditNote, LauncherRoute.EDITOR),
+    LauncherModuleSpec("FILE_MANAGER", "File Manager", "Storage browser", Icons.Filled.FolderOpen, LauncherRoute.FILE_MANAGER),
+    LauncherModuleSpec("FE_BINARY", "FE Binary", "CLI tools & script manager", Icons.Filled.Memory, LauncherRoute.FE_BINARY),
+    LauncherModuleSpec("CPU", "CPU", "Governor & freq tuner", Icons.Filled.DeveloperBoard, LauncherRoute.CPU),
+    LauncherModuleSpec("ZRAM", "zRAM", "Swap size & compression", Icons.Filled.SdStorage, LauncherRoute.ZRAM),
+    LauncherModuleSpec("GPU", "GPU", "Clock, gov & power level", Icons.Filled.GraphicEq, LauncherRoute.GPU),
+    LauncherModuleSpec("IO_NET", "I/O & TCP", "Scheduler & network", Icons.Filled.Storage, LauncherRoute.IO_NET),
+    LauncherModuleSpec("BATTERY", "Battery", "Power & charging control", Icons.Filled.BatteryChargingFull, LauncherRoute.BATTERY),
+    LauncherModuleSpec("THERMAL_KCAL", "Thermal & KCAL", "SoC thermal & display color", Icons.Filled.Thermostat, LauncherRoute.THERMAL_KCAL),
+    LauncherModuleSpec("SYSTEM_PROPS", "System Props", "getprop & resetprop tweaker", Icons.Filled.Tune, LauncherRoute.SYSTEM_PROPS),
+    LauncherModuleSpec("DEV_OPTIONS", "Dev Options", "Stealth system & debug", Icons.Filled.DeveloperMode, LauncherRoute.DEV_OPTIONS),
+    LauncherModuleSpec("IDENTITY", "Identity", "Kernel uname spoofer", Icons.Filled.Badge, LauncherRoute.IDENTITY, requiresLimitless = true),
+    LauncherModuleSpec("SOC", "S-OC", "Kernel power level", Icons.Filled.Speed, LauncherRoute.SOC, requiresLimitless = true)
+)
+
 class Activity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -162,23 +204,7 @@ class Activity : ComponentActivity() {
                 when (currentRoute) {
                     LauncherRoute.HOME -> {
                         MainLauncherHomeScreen(
-                            onOpenTerminal = { currentRoute = LauncherRoute.TERMINAL },
-                            onOpenBackup = { currentRoute = LauncherRoute.BACKUP },
-                            onOpenKieboard = { currentRoute = LauncherRoute.KIEBOARD },
-                            onOpenEditor = { currentRoute = LauncherRoute.EDITOR },
-                            onOpenFileManager = { currentRoute = LauncherRoute.FILE_MANAGER },
-                            onOpenFEBinary = { currentRoute = LauncherRoute.FE_BINARY },
-                            onOpenCpu = { currentRoute = LauncherRoute.CPU },
-                            onOpenZram = { currentRoute = LauncherRoute.ZRAM },
-                            onOpenGpu = { currentRoute = LauncherRoute.GPU },
-                            onOpenIoNet = { currentRoute = LauncherRoute.IO_NET },
-                            onOpenBattery = { currentRoute = LauncherRoute.BATTERY },
-                            onOpenThermalKcal = { currentRoute = LauncherRoute.THERMAL_KCAL },
-                            onOpenSystemProps = { currentRoute = LauncherRoute.SYSTEM_PROPS },
-                            onOpenDevOptions = { currentRoute = LauncherRoute.DEV_OPTIONS },
-                            onOpenIdentity = { currentRoute = LauncherRoute.IDENTITY },
-                            onOpenSoc = { currentRoute = LauncherRoute.SOC },
-                            onOpenWeave = { currentRoute = LauncherRoute.WEAVE }
+                            onNavigate = { targetRoute -> currentRoute = targetRoute }
                         )
                     }
 
@@ -322,7 +348,9 @@ private fun executeRootReboot(reason: String?): Boolean {
 @Composable
 private fun MainLauncherTopBar(
     versionSubtitle: String,
+    isEditMode: Boolean,
     pillBorder: BorderStroke?,
+    onToggleEditMode: () -> Unit,
     onMinimizeClick: () -> Unit,
     onCloseClick: () -> Unit
 ) {
@@ -400,6 +428,18 @@ private fun MainLauncherTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(horizontal = 2.dp)
                 ) {
+                    IconButton(
+                        onClick = onToggleEditMode,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isEditMode) Icons.Filled.Check else Icons.Filled.Edit,
+                            contentDescription = if (isEditMode) "Done Editing" else "Edit Layout",
+                            tint = if (isEditMode) MaterialTheme.colorScheme.primary else pillContentColor,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+
                     IconButton(
                         onClick = onMinimizeClick,
                         modifier = Modifier.size(38.dp)
@@ -503,23 +543,7 @@ private fun MainLauncherTopBar(
 
 @Composable
 private fun MainLauncherHomeScreen(
-    onOpenTerminal: () -> Unit,
-    onOpenBackup: () -> Unit,
-    onOpenKieboard: () -> Unit,
-    onOpenEditor: () -> Unit,
-    onOpenFileManager: () -> Unit,
-    onOpenFEBinary: () -> Unit,
-    onOpenCpu: () -> Unit,
-    onOpenZram: () -> Unit,
-    onOpenGpu: () -> Unit,
-    onOpenIoNet: () -> Unit,
-    onOpenBattery: () -> Unit,
-    onOpenThermalKcal: () -> Unit,
-    onOpenSystemProps: () -> Unit,
-    onOpenDevOptions: () -> Unit,
-    onOpenIdentity: () -> Unit,
-    onOpenSoc: () -> Unit,
-    onOpenWeave: () -> Unit
+    onNavigate: (LauncherRoute) -> Unit
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findHostActivity() }
@@ -532,15 +556,57 @@ private fun MainLauncherHomeScreen(
 
     val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
+    var themeCardExpanded by remember { mutableStateOf(prefs.getBoolean("fe_menu_theme_expanded", true)) }
+
+    val defaultModuleIds = remember { ALL_LAUNCHER_MODULES.map { it.id } }
+    var activeModuleIds by remember {
+        val saved = prefs.getString("fe_menu_active_modules", null)
+        val parsed = if (saved != null) {
+            if (saved.isBlank()) {
+                emptyList()
+            } else {
+                saved.split(",").filter { id -> ALL_LAUNCHER_MODULES.any { it.id == id } }
+            }
+        } else {
+            defaultModuleIds
+        }
+        mutableStateOf(parsed)
+    }
+    var isEditMode by remember { mutableStateOf(false) }
+    var showAddModuleDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = isEditMode) {
+        isEditMode = false
+    }
+
+    fun saveModuleOrder(newList: List<String>) {
+        activeModuleIds = newList
+        prefs.edit { putString("fe_menu_active_modules", newList.joinToString(",")) }
+    }
 
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-            if (key == "enable_amoled") {
-                amoledEnabled = sp.getBoolean("enable_amoled", false)
+            when (key) {
+                "enable_amoled" -> amoledEnabled = sp.getBoolean("enable_amoled", false)
+                "fe_menu_theme_expanded" -> themeCardExpanded = sp.getBoolean("fe_menu_theme_expanded", true)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    val visibleModules = remember(activeModuleIds, isLimitlessSupported) {
+        activeModuleIds.mapNotNull { id ->
+            ALL_LAUNCHER_MODULES.find { it.id == id }
+        }.filter { spec ->
+            !spec.requiresLimitless || isLimitlessSupported
+        }
+    }
+
+    val hiddenModules = remember(activeModuleIds, isLimitlessSupported) {
+        ALL_LAUNCHER_MODULES.filter { spec ->
+            spec.id !in activeModuleIds && (!spec.requiresLimitless || isLimitlessSupported)
+        }
     }
 
     val cardBorder = rememberNextBorder()
@@ -562,7 +628,9 @@ private fun MainLauncherHomeScreen(
             topBar = {
                 MainLauncherTopBar(
                     versionSubtitle = versionTag,
+                    isEditMode = isEditMode,
                     pillBorder = cardBorder,
+                    onToggleEditMode = { isEditMode = !isEditMode },
                     onMinimizeClick = { activity?.moveTaskToBack(true) },
                     onCloseClick = { activity?.finishAndRemoveTask() }
                 )
@@ -577,249 +645,155 @@ private fun MainLauncherHomeScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Row 1: N-Term & Back-UP
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LauncherModuleCard(
-                        title = "N-Term",
-                        subtitle = "Root shell & split FM",
-                        icon = Icons.Filled.Terminal,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenTerminal,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    LauncherModuleCard(
-                        title = "Back-UP",
-                        subtitle = "App & data backup",
-                        icon = Icons.Filled.Archive,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenBackup,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Row 2: Kieboard & Note
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LauncherModuleCard(
-                        title = "Kieboard",
-                        subtitle = "IME with extra keys",
-                        icon = Icons.Filled.Keyboard,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenKieboard,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    LauncherModuleCard(
-                        title = "Note",
-                        subtitle = "Simple text editor",
-                        icon = Icons.Filled.EditNote,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenEditor,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Row 3: File Manager & FE Binary
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LauncherModuleCard(
-                        title = "File Manager",
-                        subtitle = "Storage browser",
-                        icon = Icons.Filled.FolderOpen,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenFileManager,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    LauncherModuleCard(
-                        title = "FE Binary",
-                        subtitle = "CLI tools & script manager",
-                        icon = Icons.Filled.Memory,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenFEBinary,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Row 4: CPU & zRAM Kernel Tuner
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LauncherModuleCard(
-                        title = "CPU",
-                        subtitle = "Governor & freq tuner",
-                        icon = Icons.Filled.DeveloperBoard,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenCpu,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    LauncherModuleCard(
-                        title = "zRAM",
-                        subtitle = "Swap size & compression",
-                        icon = Icons.Filled.SdStorage,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenZram,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Row 5: GPU & I/O TCP Kernel Tuner
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LauncherModuleCard(
-                        title = "GPU",
-                        subtitle = "Clock, gov & power level",
-                        icon = Icons.Filled.GraphicEq,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenGpu,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    LauncherModuleCard(
-                        title = "I/O & TCP",
-                        subtitle = "Scheduler & network",
-                        icon = Icons.Filled.Storage,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenIoNet,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Row 6: Battery & Thermal / KCAL Tuner
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LauncherModuleCard(
-                        title = "Battery",
-                        subtitle = "Power & charging control",
-                        icon = Icons.Filled.BatteryChargingFull,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenBattery,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    LauncherModuleCard(
-                        title = "Thermal & KCAL",
-                        subtitle = "SoC thermal & display color",
-                        icon = Icons.Filled.Thermostat,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenThermalKcal,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Row 7: System Props & Stealth Developer Options
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LauncherModuleCard(
-                        title = "System Props",
-                        subtitle = "getprop & resetprop tweaker",
-                        icon = Icons.Filled.Tune,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenSystemProps,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    LauncherModuleCard(
-                        title = "Dev Options",
-                        subtitle = "Stealth system & debug",
-                        icon = Icons.Filled.DeveloperMode,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenDevOptions,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Row X (Conditional): Limitless Addon — shown only when kernel is supported
-                AnimatedVisibility(visible = isLimitlessSupported) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                // Control bar when Edit Layout Mode is active
+                AnimatedVisibility(visible = isEditMode) {
+                    NextCard(
+                        cornerRadius = 16.dp,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        LauncherModuleCard(
-                            title = "Identity",
-                            subtitle = "Kernel uname spoofer",
-                            icon = Icons.Filled.Badge,
-                            iconTint = MaterialTheme.colorScheme.primary,
-                            cardBorder = cardBorder,
-                            contentTint = contentTint,
-                            subTint = subTint,
-                            onClick = onOpenIdentity,
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        LauncherModuleCard(
-                            title = "S-OC",
-                            subtitle = "Kernel power level",
-                            icon = Icons.Filled.Speed,
-                            iconTint = MaterialTheme.colorScheme.primary,
-                            cardBorder = cardBorder,
-                            contentTint = contentTint,
-                            subTint = subTint,
-                            onClick = onOpenSoc,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Edit Launcher Layout",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (hiddenModules.isNotEmpty()) {
+                                    OutlinedButton(
+                                        onClick = { showAddModuleDialog = true },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "Add (${hiddenModules.size})",
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                }
+                                TextButton(
+                                    onClick = { saveModuleOrder(defaultModuleIds) },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "Reset",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
-                // EnjoyTheme customization card with AMOLED toggle
+                // Dynamic 2-column editable launcher grid
+                if (visibleModules.isEmpty()) {
+                    NextCard(
+                        cornerRadius = 20.dp,
+                        border = cardBorder,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "No module cards pinned",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = contentTint
+                            )
+                            Text(
+                                text = "Tap Add Module to restore cards to your home screen.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = subTint
+                            )
+                            OutlinedButton(
+                                onClick = { showAddModuleDialog = true },
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Add Module")
+                            }
+                        }
+                    }
+                } else {
+                    visibleModules.chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            rowItems.forEach { spec ->
+                                val visibleIdx = visibleModules.indexOf(spec)
+                                val prevSpec = visibleModules.getOrNull(visibleIdx - 1)
+                                val nextSpec = visibleModules.getOrNull(visibleIdx + 1)
+
+                                EditableLauncherModuleCard(
+                                    spec = spec,
+                                    isEditMode = isEditMode,
+                                    canMovePrev = prevSpec != null,
+                                    canMoveNext = nextSpec != null,
+                                    cardBorder = cardBorder,
+                                    contentTint = contentTint,
+                                    subTint = subTint,
+                                    onClick = {
+                                        if (!isEditMode) onNavigate(spec.route)
+                                    },
+                                    onMovePrev = {
+                                        if (prevSpec != null) {
+                                            val fromIdx = activeModuleIds.indexOf(spec.id)
+                                            val toIdx = activeModuleIds.indexOf(prevSpec.id)
+                                            if (fromIdx != -1 && toIdx != -1) {
+                                                val mutable = activeModuleIds.toMutableList()
+                                                Collections.swap(mutable, fromIdx, toIdx)
+                                                saveModuleOrder(mutable)
+                                            }
+                                        }
+                                    },
+                                    onMoveNext = {
+                                        if (nextSpec != null) {
+                                            val fromIdx = activeModuleIds.indexOf(spec.id)
+                                            val toIdx = activeModuleIds.indexOf(nextSpec.id)
+                                            if (fromIdx != -1 && toIdx != -1) {
+                                                val mutable = activeModuleIds.toMutableList()
+                                                Collections.swap(mutable, fromIdx, toIdx)
+                                                saveModuleOrder(mutable)
+                                            }
+                                        }
+                                    },
+                                    onRemove = {
+                                        saveModuleOrder(activeModuleIds.filterNot { it == spec.id })
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (rowItems.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+
+                // EnjoyTheme customization card with AMOLED & collapse toggle
                 NextCard(
                     cornerRadius = 20.dp,
                     border = cardBorder,
@@ -838,7 +812,15 @@ private fun MainLauncherHomeScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        val nextExpanded = !themeCardExpanded
+                                        themeCardExpanded = nextExpanded
+                                        prefs.edit { putBoolean("fe_menu_theme_expanded", nextExpanded) }
+                                    }
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Palette,
@@ -849,36 +831,63 @@ private fun MainLauncherHomeScreen(
                                     text = "Theme & Appearance",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = contentTint
+                                    color = contentTint,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
-                            IconButton(
-                                onClick = {
-                                    val nextState = !amoledEnabled
-                                    amoledEnabled = nextState
-                                    prefs.edit { putBoolean("enable_amoled", nextState) }
-                                },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Contrast,
-                                    contentDescription = "Toggle AMOLED Mode",
-                                    tint = if (amoledEnabled) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        subTint
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = {
+                                        val nextState = !amoledEnabled
+                                        amoledEnabled = nextState
+                                        prefs.edit { putBoolean("enable_amoled", nextState) }
                                     },
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Contrast,
+                                        contentDescription = "Toggle AMOLED Mode",
+                                        tint = if (amoledEnabled) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            subTint
+                                        },
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        val nextExpanded = !themeCardExpanded
+                                        themeCardExpanded = nextExpanded
+                                        prefs.edit { putBoolean("fe_menu_theme_expanded", nextExpanded) }
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (themeCardExpanded) {
+                                            Icons.Filled.ExpandLess
+                                        } else {
+                                            Icons.Filled.ExpandMore
+                                        },
+                                        contentDescription = if (themeCardExpanded) "Collapse Theme" else "Expand Theme",
+                                        tint = subTint,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
 
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        )
-
-                        EnjoyCustomizationSection()
+                        AnimatedVisibility(visible = themeCardExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                )
+                                EnjoyCustomizationSection()
+                            }
+                        }
                     }
                 }
 
@@ -890,7 +899,7 @@ private fun MainLauncherHomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        onClick = onOpenWeave,
+                        onClick = { onNavigate(LauncherRoute.WEAVE) },
                         shape = CircleShape,
                         border = cardBorder,
                         color = if (bgConfig.hasCustomBg) {
@@ -911,39 +920,163 @@ private fun MainLauncherHomeScreen(
             }
         }
     }
+
+    if (showAddModuleDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddModuleDialog = false },
+            title = {
+                Text(
+                    text = "Add Module Card",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                if (hiddenModules.isEmpty()) {
+                    Text("All available modules are already on your home screen.")
+                } else {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        hiddenModules.forEach { spec ->
+                            Surface(
+                                onClick = {
+                                    saveModuleOrder(activeModuleIds + spec.id)
+                                    if (hiddenModules.size <= 1) {
+                                        showAddModuleDialog = false
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = spec.icon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = spec.title,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = spec.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Filled.Add,
+                                        contentDescription = "Add ${spec.title}",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAddModuleDialog = false }) {
+                    Text("Done")
+                }
+            }
+        )
+    }
 }
 
 @Composable
-private fun LauncherModuleCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    iconTint: Color,
+private fun EditableLauncherModuleCard(
+    spec: LauncherModuleSpec,
+    isEditMode: Boolean,
+    canMovePrev: Boolean,
+    canMoveNext: Boolean,
     cardBorder: BorderStroke?,
     contentTint: Color,
     subTint: Color,
     onClick: () -> Unit,
+    onMovePrev: () -> Unit,
+    onMoveNext: () -> Unit,
+    onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     NextCard(
         cornerRadius = 20.dp,
-        border = cardBorder,
+        border = if (isEditMode) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.75f))
+        } else {
+            cardBorder
+        },
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
+            .clickable(enabled = !isEditMode, onClick = onClick)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(26.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = spec.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(26.dp)
+                )
+
+                if (isEditMode) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onMovePrev,
+                            enabled = canMovePrev,
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "Move Left/Up",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onMoveNext,
+                            enabled = canMoveNext,
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Move Right/Down",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onRemove,
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Remove Card",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             Text(
-                text = title,
+                text = spec.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = contentTint,
@@ -951,7 +1084,7 @@ private fun LauncherModuleCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = subtitle,
+                text = spec.subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = subTint,
                 maxLines = 2,
