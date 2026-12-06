@@ -69,6 +69,44 @@ import java.util.Locale
 
 private const val BACKUP_DIR = "/sdcard/NextTerm/Back-UP/"
 
+private object SuExecutor {
+    @Volatile
+    private var cachedSuArgs: Array<String>? = null
+
+    private fun testCommand(args: Array<String>): Boolean {
+        var proc: Process? = null
+        var os: DataOutputStream? = null
+        return try {
+            proc = Runtime.getRuntime().exec(args)
+            os = DataOutputStream(proc.outputStream)
+            os.writeBytes("id\nexit\n")
+            os.flush()
+            proc.waitFor() == 0
+        } catch (_: Exception) {
+            false
+        } finally {
+            runCatching { os?.close() }
+            runCatching { proc?.destroy() }
+        }
+    }
+
+    fun resolveArgs(forceRecheck: Boolean = false): Array<String> {
+        if (!forceRecheck) {
+            cachedSuArgs?.let { return it }
+        }
+        val chosen = when {
+            testCommand(arrayOf("su", "-M")) -> arrayOf("su", "-M")
+            else -> arrayOf("su")
+        }
+        cachedSuArgs = chosen
+        return chosen
+    }
+
+    fun openShell(forceRecheck: Boolean = false): Process {
+        return Runtime.getRuntime().exec(resolveArgs(forceRecheck))
+    }
+}
+
 data class AppModel(
     val appName: String,
     val packageName: String,
@@ -1326,7 +1364,7 @@ private object BackupEngine {
         var process: Process? = null
         var os: DataOutputStream? = null
         return try {
-            process = Runtime.getRuntime().exec(arrayOf("su", "-M"))
+            process = SuExecutor.openShell()
             os = DataOutputStream(process.outputStream)
             for (cmd in commands) {
                 os.writeBytes("$cmd\n")
@@ -1369,7 +1407,7 @@ private fun checkRootAvailable(): Boolean {
     var process: Process? = null
     var os: DataOutputStream? = null
     return try {
-        process = Runtime.getRuntime().exec(arrayOf("su", "-M"))
+        process = SuExecutor.openShell(forceRecheck = true)
         os = DataOutputStream(process.outputStream)
         os.writeBytes("id\n")
         os.writeBytes("exit\n")
@@ -1496,7 +1534,7 @@ private fun performRestoreWithPermissions(
             val json = readJsonObjectFromFile(jsonFile)
             if (json.has("granted_permissions")) {
                 val permArray = json.getJSONArray("granted_permissions")
-                val su = Runtime.getRuntime().exec(arrayOf("su", "-M"))
+                val su = SuExecutor.openShell()
                 val os = DataOutputStream(su.outputStream)
                 for (i in 0 until permArray.length()) {
                     val permission = permArray.getString(i)
@@ -1519,7 +1557,7 @@ private fun spoofPlayStoreInstaller(pkgName: String): Boolean {
     var su: Process? = null
     var os: DataOutputStream? = null
     return try {
-        su = Runtime.getRuntime().exec(arrayOf("su", "-M"))
+        su = SuExecutor.openShell()
         os = DataOutputStream(su.outputStream)
 
         val script = """
@@ -1615,7 +1653,7 @@ private fun executeSystemToolAction(context: Context, action: String, pkgName: S
     var su: Process? = null
     var os: DataOutputStream? = null
     try {
-        su = Runtime.getRuntime().exec(arrayOf("su", "-M"))
+        su = SuExecutor.openShell()
         os = DataOutputStream(su.outputStream)
 
         when (action) {
