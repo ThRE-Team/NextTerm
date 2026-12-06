@@ -218,7 +218,7 @@ fun SocScreen(
                                     Icon(
                                         imageVector = Icons.Filled.Speed,
                                         contentDescription = null,
-                                        tint = ThreAccentBlue
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                     Column {
                                         Text(
