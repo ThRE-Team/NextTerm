@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -501,7 +502,8 @@ private fun EnjoyOpacitySlider(
     icon: ImageVector,
     title: String,
     value: Float,
-    onValueChange: (Float) -> Unit
+    onValueChange: (Float) -> Unit,
+    iconTint: Color = MaterialTheme.colorScheme.primary
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -517,7 +519,7 @@ private fun EnjoyOpacitySlider(
                     imageVector = icon,
                     contentDescription = title,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = iconTint
                 )
                 Text(
                     text = title,
