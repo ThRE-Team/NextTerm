@@ -41,9 +41,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DeveloperBoard
+import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GraphicEq
@@ -56,6 +58,8 @@ import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -90,9 +94,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import id.thre.apps.BatteryTunerScreen
+import id.thre.apps.DevOptionsScreen
 import id.thre.apps.EditTextScreen
 import id.thre.apps.FEScreen
 import id.thre.apps.NextBackupScreen
+import id.thre.apps.SystemPropsScreen
+import id.thre.apps.ThermalKcalScreen
 import id.thre.apps.WeaveScreen
 import id.thre.kieboard.KieboardScreen
 import id.thre.limitless.IdentityScreen
@@ -126,6 +134,10 @@ private enum class LauncherRoute {
     ZRAM,
     GPU,
     IO_NET,
+    BATTERY,
+    THERMAL_KCAL,
+    SYSTEM_PROPS,
+    DEV_OPTIONS,
     IDENTITY,
     SOC,
     WEAVE
@@ -160,6 +172,10 @@ class Activity : ComponentActivity() {
                             onOpenZram = { currentRoute = LauncherRoute.ZRAM },
                             onOpenGpu = { currentRoute = LauncherRoute.GPU },
                             onOpenIoNet = { currentRoute = LauncherRoute.IO_NET },
+                            onOpenBattery = { currentRoute = LauncherRoute.BATTERY },
+                            onOpenThermalKcal = { currentRoute = LauncherRoute.THERMAL_KCAL },
+                            onOpenSystemProps = { currentRoute = LauncherRoute.SYSTEM_PROPS },
+                            onOpenDevOptions = { currentRoute = LauncherRoute.DEV_OPTIONS },
                             onOpenIdentity = { currentRoute = LauncherRoute.IDENTITY },
                             onOpenSoc = { currentRoute = LauncherRoute.SOC },
                             onOpenWeave = { currentRoute = LauncherRoute.WEAVE }
@@ -220,9 +236,33 @@ class Activity : ComponentActivity() {
                             onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
-                    
+
                     LauncherRoute.IO_NET -> {
                         IoNetScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.BATTERY -> {
+                        BatteryTunerScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.THERMAL_KCAL -> {
+                        ThermalKcalScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.SYSTEM_PROPS -> {
+                        SystemPropsScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.DEV_OPTIONS -> {
+                        DevOptionsScreen(
                             onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
@@ -473,6 +513,10 @@ private fun MainLauncherHomeScreen(
     onOpenZram: () -> Unit,
     onOpenGpu: () -> Unit,
     onOpenIoNet: () -> Unit,
+    onOpenBattery: () -> Unit,
+    onOpenThermalKcal: () -> Unit,
+    onOpenSystemProps: () -> Unit,
+    onOpenDevOptions: () -> Unit,
     onOpenIdentity: () -> Unit,
     onOpenSoc: () -> Unit,
     onOpenWeave: () -> Unit
@@ -669,7 +713,7 @@ private fun MainLauncherHomeScreen(
                         onClick = onOpenGpu,
                         modifier = Modifier.weight(1f)
                     )
-                
+
                     LauncherModuleCard(
                         title = "I/O & TCP",
                         subtitle = "Scheduler & network",
@@ -679,6 +723,66 @@ private fun MainLauncherHomeScreen(
                         contentTint = contentTint,
                         subTint = subTint,
                         onClick = onOpenIoNet,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Row 6: Battery & Thermal / KCAL Tuner
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    LauncherModuleCard(
+                        title = "Battery",
+                        subtitle = "Power & charging control",
+                        icon = Icons.Filled.BatteryChargingFull,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenBattery,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    LauncherModuleCard(
+                        title = "Thermal & KCAL",
+                        subtitle = "SoC thermal & display color",
+                        icon = Icons.Filled.Thermostat,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenThermalKcal,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Row 7: System Props & Stealth Developer Options
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    LauncherModuleCard(
+                        title = "System Props",
+                        subtitle = "getprop & resetprop tweaker",
+                        icon = Icons.Filled.Tune,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenSystemProps,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    LauncherModuleCard(
+                        title = "Dev Options",
+                        subtitle = "Stealth system & debug",
+                        icon = Icons.Filled.DeveloperMode,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenDevOptions,
                         modifier = Modifier.weight(1f)
                     )
                 }
