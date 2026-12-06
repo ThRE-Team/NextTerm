@@ -551,7 +551,7 @@ fun NTermScreenStandalone(
 
             val fallbackDir = context.filesDir.absolutePath
             val initialTargetDir = if (asRoot && goHomeOnSwitch) "/sdcard" else session.currentDir
-            sendRawToShell(session, "export PATH=/system/bin:/product/bin:/system_ext/bin:/vendor/bin:\$PATH")
+            sendRawToShell(session, "export PATH=/data/adb/ksu/bin/fe:/system/bin:/product/bin:/system_ext/bin:/vendor/bin:\$PATH")
             sendRawToShell(session, "export HOME=" + quoteShellPath(homeDir))
             sendRawToShell(session, "[ -d \"\$HOME\" ] || export HOME=" + quoteShellPath(fallbackDir))
             sendRawToShell(session, "ls() { command ls \"\$@\"; }")

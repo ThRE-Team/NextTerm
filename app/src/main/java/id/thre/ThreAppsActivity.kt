@@ -526,7 +526,7 @@ private fun MainLauncherHomeScreen(
                 ) {
                     LauncherModuleCard(
                         title = "Kieboard",
-                        subtitle = "IME & extra keys",
+                        subtitle = "IME with extra keys",
                         icon = Icons.Filled.Keyboard,
                         iconTint = MaterialTheme.colorScheme.primary,
                         cardBorder = cardBorder,
@@ -537,8 +537,8 @@ private fun MainLauncherHomeScreen(
                     )
 
                     LauncherModuleCard(
-                        title = "EditText",
-                        subtitle = "Root text & patch editor",
+                        title = "Note",
+                        subtitle = "Simple text editor",
                         icon = Icons.Filled.EditNote,
                         iconTint = MaterialTheme.colorScheme.primary,
                         cardBorder = cardBorder,
@@ -556,7 +556,7 @@ private fun MainLauncherHomeScreen(
                 ) {
                     LauncherModuleCard(
                         title = "File Manager",
-                        subtitle = "Root & storage browser",
+                        subtitle = "Storage browser",
                         icon = Icons.Filled.FolderOpen,
                         iconTint = MaterialTheme.colorScheme.primary,
                         cardBorder = cardBorder,
@@ -568,7 +568,7 @@ private fun MainLauncherHomeScreen(
 
                     LauncherModuleCard(
                         title = "FE Binary",
-                        subtitle = "Manage /data/adb/bin",
+                        subtitle = "CLI tools & script manager",
                         icon = Icons.Filled.Memory,
                         iconTint = MaterialTheme.colorScheme.primary,
                         cardBorder = cardBorder,
@@ -599,7 +599,7 @@ private fun MainLauncherHomeScreen(
 
                         LauncherModuleCard(
                             title = "S-OC",
-                            subtitle = "Frequency & power level",
+                            subtitle = "Kernel power level",
                             icon = Icons.Filled.Speed,
                             iconTint = MaterialTheme.colorScheme.primary,
                             cardBorder = cardBorder,

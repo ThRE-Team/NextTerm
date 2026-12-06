@@ -1,5 +1,5 @@
 /*
- *  FE Binary Manager - Bundled Assets & /data/adb/bin Manager
+ *  FE Binary Manager - Bundled Assets & /data/adb/ksu/bin Manager
  *  Copyright (C) 2026 ThRE Team
  */
 package id.thre.apps
@@ -20,7 +20,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +31,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -49,6 +48,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.InstallMobile
@@ -108,12 +108,13 @@ import java.security.MessageDigest
 import java.util.Locale
 
 private const val ASSET_BIN_DIR = "bin"
-private const val TARGET_ADB_BIN_DIR = "/data/adb/bin"
+private const val TARGET_ADB_BIN_DIR = "/data/adb/ksu/bin"
 
 private enum class FEFilterTab(val label: String) {
     ALL("All"),
     BUNDLED("Bundled"),
-    EXPORTED("Exported")
+    EXPORTED("Exported"),
+    IMPORTED("Imported")
 }
 
 private enum class FEEntryStatus {
@@ -134,6 +135,7 @@ private data class FEBinaryItem(
 ) {
     val targetPath: String get() = "$TARGET_ADB_BIN_DIR/$name"
     val isScript: Boolean get() = name.lowercase(Locale.US).endsWith(".sh")
+    val isImportedOnly: Boolean get() = !isBundled && isExported
 }
 
 private data class InstalledBinMeta(
@@ -200,8 +202,10 @@ fun FEScreen(
     var items by remember { mutableStateOf<List<FEBinaryItem>>(emptyList()) }
 
     var deleteTarget by remember { mutableStateOf<FEBinaryItem?>(null) }
+    var showDeleteAllExportedDialog by remember { mutableStateOf(false) }
     var executionResult by remember { mutableStateOf<FEExecutionResult?>(null) }
-    var pendingImport by remember { mutableStateOf<PendingImportItem?>(null) }
+    var pendingSingleImport by remember { mutableStateOf<PendingImportItem?>(null) }
+    var pendingBatchImports by remember { mutableStateOf<List<PendingImportItem>>(emptyList()) }
     var editingTargetPath by remember { mutableStateOf<String?>(null) }
 
     fun refreshItems() {
@@ -222,7 +226,7 @@ fun FEScreen(
         refreshItems()
     }
 
-    // Inline editor route for exported shell scripts
+    // Inline editor route for exported/imported shell scripts
     val activeEditPath = editingTargetPath
     if (activeEditPath != null) {
         BackHandler {
@@ -240,20 +244,32 @@ fun FEScreen(
         return
     }
 
+    // Multi-file picker for importing one or multiple binaries/scripts at once
     val importPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            val resolvedName = resolveDisplayName(context, uri)
-            pendingImport = PendingImportItem(uri = uri, suggestedName = resolvedName)
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        if (uris.size == 1) {
+            val uri = uris.first()
+            pendingSingleImport = PendingImportItem(
+                uri = uri,
+                suggestedName = resolveDisplayName(context, uri)
+            )
+        } else {
+            pendingBatchImports = uris.map { uri ->
+                PendingImportItem(
+                    uri = uri,
+                    suggestedName = resolveDisplayName(context, uri)
+                )
+            }
         }
     }
 
-    // Import confirmation & filename dialog
-    pendingImport?.let { req ->
+    // Single-file import confirmation & rename dialog
+    pendingSingleImport?.let { req ->
         var importFileName by remember(req) { mutableStateOf(req.suggestedName) }
         AlertDialog(
-            onDismissRequest = { if (!isBusy) pendingImport = null },
+            onDismissRequest = { if (!isBusy) pendingSingleImport = null },
             title = { Text("Import to $TARGET_ADB_BIN_DIR") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -280,7 +296,7 @@ fun FEScreen(
                             Toast.makeText(context, "Invalid file name", Toast.LENGTH_SHORT).show()
                             return@TextButton
                         }
-                        pendingImport = null
+                        pendingSingleImport = null
                         isBusy = true
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) {
@@ -302,7 +318,7 @@ fun FEScreen(
             dismissButton = {
                 TextButton(
                     enabled = !isBusy,
-                    onClick = { pendingImport = null }
+                    onClick = { pendingSingleImport = null }
                 ) {
                     Text("Cancel")
                 }
@@ -310,7 +326,88 @@ fun FEScreen(
         )
     }
 
-    // Single-file delete confirmation dialog (no Delete All)
+    // Batch multi-file import confirmation dialog
+    if (pendingBatchImports.isNotEmpty()) {
+        val batchList = pendingBatchImports
+        AlertDialog(
+            onDismissRequest = { if (!isBusy) pendingBatchImports = emptyList() },
+            title = { Text("Import ${batchList.size} Files") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Install the following files to $TARGET_ADB_BIN_DIR (0755)?",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 180.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            batchList.forEach { item ->
+                                Text(
+                                    text = "• ${item.suggestedName}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !isBusy,
+                    onClick = {
+                        pendingBatchImports = emptyList()
+                        isBusy = true
+                        scope.launch {
+                            val importedCount = withContext(Dispatchers.IO) {
+                                var count = 0
+                                for (item in batchList) {
+                                    if (importUriToTargetBin(context, item.uri, item.suggestedName)) {
+                                        count++
+                                    }
+                                }
+                                count
+                            }
+                            isBusy = false
+                            Toast.makeText(
+                                context,
+                                if (importedCount > 0) {
+                                    "Imported $importedCount of ${batchList.size} file(s)"
+                                } else {
+                                    "Failed to import files (root required)"
+                                },
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            refreshItems()
+                        }
+                    }
+                ) {
+                    Text("Import All (${batchList.size})")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isBusy,
+                    onClick = { pendingBatchImports = emptyList() }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Single-file delete confirmation dialog
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { if (!isBusy) deleteTarget = null },
@@ -351,6 +448,89 @@ fun FEScreen(
                 TextButton(
                     enabled = !isBusy,
                     onClick = { deleteTarget = null }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    val exportedItems = remember(items) { items.filter { it.isBundled && it.isExported } }
+
+    // Delete All Exported confirmation dialog (bundled assets inside APK remain untouched)
+    if (showDeleteAllExportedDialog && exportedItems.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { if (!isBusy) showDeleteAllExportedDialog = false },
+            title = { Text("Delete All Exported (${exportedItems.size})") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Remove ${exportedItems.size} app-bundled binary file(s) from $TARGET_ADB_BIN_DIR? KernelSU system binaries and imported files will remain untouched.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 180.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            exportedItems.forEach { item ->
+                                Text(
+                                    text = "• ${item.name}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !isBusy,
+                    onClick = {
+                        val targets = exportedItems.map { it.name }
+                        showDeleteAllExportedDialog = false
+                        isBusy = true
+                        scope.launch {
+                            val deletedCount = withContext(Dispatchers.IO) {
+                                var count = 0
+                                for (name in targets) {
+                                    if (deleteTargetBinFile(name)) {
+                                        count++
+                                    }
+                                }
+                                count
+                            }
+                            isBusy = false
+                            Toast.makeText(
+                                context,
+                                if (deletedCount > 0) {
+                                    "Deleted $deletedCount exported file(s)"
+                                } else {
+                                    "Failed to delete exported files"
+                                },
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            refreshItems()
+                        }
+                    }
+                ) {
+                    Text("Delete All Exported", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isBusy,
+                    onClick = { showDeleteAllExportedDialog = false }
                 ) {
                     Text("Cancel")
                 }
@@ -442,13 +622,17 @@ fun FEScreen(
             FEFilterTab.ALL -> items
             FEFilterTab.BUNDLED -> items.filter { it.isBundled }
             FEFilterTab.EXPORTED -> items.filter { it.isExported }
+            FEFilterTab.IMPORTED -> items.filter { it.isImportedOnly }
         }
     }
 
     val bundledCount = remember(items) { items.count { it.isBundled } }
-    val exportedCount = remember(items) { items.count { it.isExported } }
+    val exportedCount = exportedItems.size
+    val importedCount = remember(items) { items.count { it.isImportedOnly } }
     val pendingExportCount = remember(items) {
-        items.count { it.isBundled && (it.status == FEEntryStatus.NOT_EXPORTED || it.status == FEEntryStatus.UPDATE_AVAILABLE) }
+        items.count {
+            it.isBundled && (it.status == FEEntryStatus.NOT_EXPORTED || it.status == FEEntryStatus.UPDATE_AVAILABLE)
+        }
     }
 
     NextBackgroundBox { bgConfig ->
@@ -472,7 +656,7 @@ fun FEScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.FileUpload,
-                                contentDescription = "Import Binary or Script",
+                                contentDescription = "Import Binaries or Scripts",
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -495,17 +679,16 @@ fun FEScreen(
                 WindowInsetsSides.Top + WindowInsetsSides.Horizontal
             )
         ) { innerPadding ->
-            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .navigationBarsPadding(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
                     top = 12.dp,
-                    bottom = 16.dp + navBarBottom
+                    bottom = 16.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -535,7 +718,7 @@ fun FEScreen(
                                         color = contentTint
                                     )
                                     Text(
-                                        text = "Assets ($bundledCount) • Installed ($exportedCount)",
+                                        text = "Bundled ($bundledCount) • Exported ($exportedCount)",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = subTint
                                     )
@@ -622,11 +805,41 @@ fun FEScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Import File",
+                                        text = "Import Files",
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                            }
+
+                            val canDeleteExported = !isBusy && exportedCount > 0
+                            OutlinedButton(
+                                onClick = { showDeleteAllExportedDialog = true },
+                                enabled = canDeleteExported,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error,
+                                    disabledContentColor = MaterialTheme.colorScheme.error.copy(alpha = 0.42f)
+                                ),
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.error.copy(
+                                        alpha = if (canDeleteExported) 0.55f else 0.22f
+                                    )
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.DeleteSweep,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Delete All Exported ($exportedCount)",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -645,6 +858,7 @@ fun FEScreen(
                                 FEFilterTab.ALL -> items.size
                                 FEFilterTab.BUNDLED -> bundledCount
                                 FEFilterTab.EXPORTED -> exportedCount
+                                FEFilterTab.IMPORTED -> importedCount
                             }
                             FilterChip(
                                 selected = selectedFilter == tab,
@@ -703,7 +917,7 @@ fun FEScreen(
                                     color = contentTint
                                 )
                                 Text(
-                                    text = "Place files inside assets/bin or import one from storage.",
+                                    text = "Place files inside assets/bin or import them from storage.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = subTint
                                 )
