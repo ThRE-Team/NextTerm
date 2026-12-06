@@ -1,0 +1,74 @@
+#!/system/bin/sh
+# Project: Burn v1.1
+# Author: ThRE Team
+# Description: Flash Raw Image to Partition with Auto-Repair
+
+PARTITION=$1
+IMG_FILE=$2
+EXT=/data/local/Extended
+
+# Fungsi untuk menampilkan cara penggunaan
+usage() {
+    echo "Usage: burn [partition_path] [linux.img]"
+    echo "Example: burn /dev/block/sda22 /sdcard/mobian.img"
+    exit 1
+}
+
+# 1. Cek parameter input
+if [ -z "$PARTITION" ] || [ -z "$IMG_FILE" ]; then
+    usage
+fi
+
+if ! command -v e2fsck >/dev/null 2>&1; then
+    echo "[-] Error: e2fsck not found!"
+    exit 1
+fi
+
+if [ ! -f "$IMG_FILE" ]; then
+    echo "[-] Error: $IMG_FILE not found!"
+    exit 1
+fi
+if [ ! -b "$PARTITION" ]; then
+    echo "[-] Error: $PARTITION not found!"
+    exit 1
+fi
+
+echo "[*] Target: $PARTITION"
+echo "[*] Source: $IMG_FILE"
+
+# 2. Cek apakah file support dd (Bukan Sparse Image)
+# Kita cek 'magic bytes' Android Sparse (0xED87913A)
+MAGIC=$(od -An -N4 -tx4 "$IMG_FILE" | tr -d ' ')
+if [ "$MAGIC" = "3a9187ed" ]; then
+    echo "[-] Error: File ini adalah Android Sparse Image!"
+    echo "[!] Gunakan 'simg2img' terlebih dahulu sebelum burn via dd."
+    exit 1
+else
+    echo "[+] File check passed: Raw Image detected."
+fi
+
+# 3. Proses Flash menggunakan dd
+echo "[*] Flashing... Please wait..."
+dd if="$IMG_FILE" of="$PARTITION" bs=4M
+sync
+
+# 4. Perbaikan partisi menggunakan e2fsck (Auto-Yes)
+echo "[*] Running filesystem repair (e2fsck)..."
+# Pastikan partisi tidak sedang di-mount
+if mount | grep -q "$PARTITION"; then
+    echo "[*] Unmounting $PARTITION..."
+    umount -l "$PARTITION" || umount -l "$EXT"
+fi
+
+e2fsck -fy "$PARTITION"
+
+# 0 = Clean, 1 = Errors corrected, 2 = Reboot needed
+RESULT=$?
+if [ $RESULT -eq 0 ] || [ $RESULT -eq 1 ]; then
+    echo "[+] Flash & Repair SUCCESS!"
+    #mkdir -p "$EXT"
+    #mount -t ext4 "$PARTITION" "$EXT"
+else
+    echo "[-] Error: e2fsck failed with exit code $RESULT"
+fi
+

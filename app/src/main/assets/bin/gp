@@ -1,0 +1,29 @@
+#!/system/bin/sh
+# gp: wrapper to download github patch
+# by ThRE Team
+# -------------------------------------
+
+if [ -z "$1" ]; then
+  echo "usage: gp <URL_COMMIT_GITHUB> [DESTINATION_PATH]"
+  exit 1
+fi
+
+URL="$1"
+DEST="${2:-.}"
+
+case "$URL" in
+    *.patch) ;;
+    *) URL="${URL}.patch" ;;
+esac
+
+FILE_NAME=$(basename "$URL" | cut -c 1-7).patch
+
+if [ ! -d "$DEST" ]; then
+  mkdir -p "$DEST"
+fi
+
+echo "Create patch: $DEST/$FILE_NAME ..."
+
+aria2c -x 16 -s 16 -o "$FILE_NAME" -d "$DEST" "$URL"
+
+echo "Done! Saved: $DEST/$FILE_NAME"

@@ -1,0 +1,124 @@
+#!/system/bin/sh
+
+DIR="/data/system/Limitless"
+FILE_FOLDER="$DIR/hide-folder.txt"
+FILE_HIDE="$DIR/next-hide.txt"
+FILE_SILENT="$DIR/keep-silent.txt"
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "[-] Error: This script must be run as ROOT (su)!"
+    exit 1
+fi
+
+if [ ! -d "$DIR" ]; then
+    mkdir -p "$DIR"
+    chmod 755 "$DIR"
+fi
+
+manage_file() {
+    local target_file=$1
+    local file_name=$2
+    
+    echo ""
+    echo "[*] Managing $file_name"
+    echo "[#] Current content: $(cat $target_file 2>/dev/null || echo '[Empty]')"
+    echo "------------------------------------------"
+    echo "Enter new data (use comma to separate multiple items),"
+    echo "or type 'b' to go back to the main menu:"
+    echo "Example: data1,data2,data3"
+    echo -n "Input: "
+    read user_input
+
+    if [ -z "$user_input" ]; then
+        echo "[-] Input is empty. Operation canceled."
+    elif [ "$user_input" = "b" ] || [ "$user_input" = "B" ]; then
+        echo "[*] Returning to main menu..."
+    else
+        if [ -s "$target_file" ]; then
+            echo -n ",$user_input" >> "$target_file"
+        else
+            echo -n "$user_input" > "$target_file"
+        fi
+        chmod 644 "$target_file"
+        echo "[+] Data successfully added!"
+        
+        if [ "$target_file" = "$FILE_FOLDER" ]; then
+            if [ -e "/proc/next_hide_refresh" ]; then
+                echo 1 > /proc/next_hide_refresh
+                echo "[+] Kernel VFS successfully refreshed!"
+            fi
+        else
+            echo "------------------------------------------"
+            echo "[!] Changes in $file_name require a SOFT REBOOT to take effect!"
+            echo "Do you want to soft reboot now? (y/n): "
+            read ask_reboot
+            if [ "$ask_reboot" = "y" ] || [ "$ask_reboot" = "Y" ]; then
+                echo "[*] Executing soft reboot..."
+                sleep 1
+                pkill -f system_server || setprop ctl.restart zygote
+            fi
+        fi
+    fi
+}
+
+view_content() {
+    echo ""
+    echo "=== CURRENT CONFIGURATION FILES ==="
+    echo "📂 hide-folder.txt : $(cat $FILE_FOLDER 2>/dev/null || echo '[Empty]')"
+    echo "📱 next-hide.txt   : $(cat $FILE_HIDE 2>/dev/null || echo '[Empty]')"
+    echo "🤫 keep-silent.txt : $(cat $FILE_SILENT 2>/dev/null || echo '[Empty]')"
+}
+
+reset_all() {
+    echo ""
+    echo -n "[?] Are you sure you want to clear all lists? (y/n): "
+    read confirm
+    if [ "$confirm" = "y" ] || [ "$confirm" = "Y" ]; then
+        true > "$FILE_FOLDER"
+        true > "$FILE_HIDE"
+        true > "$FILE_SILENT"
+        if [ -e "/proc/next_hide_refresh" ]; then
+            echo 1 > /proc/next_hide_refresh
+        fi
+        echo "[+] All files cleared and kernel refreshed successfully!"
+    else
+        echo "[-] Operation canceled."
+    fi
+}
+
+thre() {
+    echo '
+==========================================
+    Keep Silent Please....    
+==========================================
+1. Manage Folder List   (hide-folder.txt)
+2. Manage App Hide List (next-hide.txt)
+3. Manage Silent List   (keep-silent.txt)
+4. View All Files Content
+5. Clear All Lists (Reset)
+0. Exit
+==========================================
+'
+}
+
+top() {
+    thre
+    PS3=""
+    
+    select menu in
+    do
+        case $REPLY in
+            1) manage_file "$FILE_FOLDER" "hide-folder.txt" ;;
+            2) manage_file "$FILE_HIDE" "next-hide.txt" ;;
+            3) manage_file "$FILE_SILENT" "keep-silent.txt" ;;
+            4) view_content ;;
+            5) reset_all ;;
+            0) exit 0 ;;
+            *) echo "Invalid option!" ;;
+        esac
+        echo "------------------------"
+        thre
+    done
+}
+
+top

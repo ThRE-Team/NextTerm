@@ -1,0 +1,5 @@
+# linex Project
+
+for perm in $(dumpsys package $1 | grep "android.permission." | awk -F: '{print $1}' | tr -d ' '); do
+    pm grant $1 "$perm" 2>/dev/null
+done

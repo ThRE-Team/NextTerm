@@ -44,7 +44,9 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Remove
@@ -85,20 +87,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import id.thre.apps.EditTextScreen
+import id.thre.apps.FEScreen
 import id.thre.apps.NextBackupScreen
 import id.thre.apps.WeaveScreen
 import id.thre.kieboard.KieboardScreen
-import id.thre.limitless.LimitlessAddonScreen
 import id.thre.limitless.IdentityScreen
 import id.thre.limitless.SocScreen
+import id.thre.term.FM_MODE_FULL
 import id.thre.term.NTermScreenStandalone
 import id.thre.ui.EnjoyCustomizationSection
 import id.thre.ui.EnjoyTheme
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
-import id.thre.ui.ThreAccentBlue
-import id.thre.ui.ThreAccentMint
-import id.thre.ui.ThreAccentOrange
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
 import java.io.File
@@ -112,6 +112,8 @@ private enum class LauncherRoute {
     BACKUP,
     KIEBOARD,
     EDITOR,
+    FILE_MANAGER,
+    FE_BINARY,
     IDENTITY,
     SOC,
     WEAVE
@@ -140,6 +142,8 @@ class Activity : ComponentActivity() {
                             onOpenBackup = { currentRoute = LauncherRoute.BACKUP },
                             onOpenKieboard = { currentRoute = LauncherRoute.KIEBOARD },
                             onOpenEditor = { currentRoute = LauncherRoute.EDITOR },
+                            onOpenFileManager = { currentRoute = LauncherRoute.FILE_MANAGER },
+                            onOpenFEBinary = { currentRoute = LauncherRoute.FE_BINARY },
                             onOpenIdentity = { currentRoute = LauncherRoute.IDENTITY },
                             onOpenSoc = { currentRoute = LauncherRoute.SOC },
                             onOpenWeave = { currentRoute = LauncherRoute.WEAVE }
@@ -170,12 +174,25 @@ class Activity : ComponentActivity() {
                         )
                     }
 
+                    LauncherRoute.FILE_MANAGER -> {
+                        NTermScreenStandalone(
+                            initialFmMode = FM_MODE_FULL,
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.FE_BINARY -> {
+                        FEScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
                     LauncherRoute.IDENTITY -> {
                         IdentityScreen(
                             onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
-                    
+
                     LauncherRoute.SOC -> {
                         SocScreen(
                             onBack = { currentRoute = LauncherRoute.HOME }
@@ -410,6 +427,8 @@ private fun MainLauncherHomeScreen(
     onOpenBackup: () -> Unit,
     onOpenKieboard: () -> Unit,
     onOpenEditor: () -> Unit,
+    onOpenFileManager: () -> Unit,
+    onOpenFEBinary: () -> Unit,
     onOpenIdentity: () -> Unit,
     onOpenSoc: () -> Unit,
     onOpenWeave: () -> Unit
@@ -470,7 +489,7 @@ private fun MainLauncherHomeScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Baris 1: N-Term & Back-UP
+                // Row 1: N-Term & Back-UP
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -500,7 +519,7 @@ private fun MainLauncherHomeScreen(
                     )
                 }
 
-                // Baris 2: Kieboard & EditText
+                // Row 2: Kieboard & EditText
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -530,7 +549,37 @@ private fun MainLauncherHomeScreen(
                     )
                 }
 
-                // Baris 3 (Kondisional): Limitless Addon — hanya tampil jika kernel didukung
+                // Row 3: File Manager (left) & FE Binary (right)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    LauncherModuleCard(
+                        title = "File Manager",
+                        subtitle = "Root & storage browser",
+                        icon = Icons.Filled.FolderOpen,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenFileManager,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    LauncherModuleCard(
+                        title = "FE Binary",
+                        subtitle = "Manage /data/adb/bin",
+                        icon = Icons.Filled.Memory,
+                        iconTint = MaterialTheme.colorScheme.primary,
+                        cardBorder = cardBorder,
+                        contentTint = contentTint,
+                        subTint = subTint,
+                        onClick = onOpenFEBinary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Row 4 (Conditional): Limitless Addon — shown only when kernel is supported
                 AnimatedVisibility(visible = isLimitlessSupported) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -547,7 +596,7 @@ private fun MainLauncherHomeScreen(
                             onClick = onOpenIdentity,
                             modifier = Modifier.weight(1f)
                         )
-                
+
                         LauncherModuleCard(
                             title = "S-OC",
                             subtitle = "Frequency & power level",
@@ -562,7 +611,7 @@ private fun MainLauncherHomeScreen(
                     }
                 }
 
-                // Kartu Pengaturan Tema EnjoyTheme dengan ikon tap Mode AMOLED di sebelah judul
+                // EnjoyTheme customization card with AMOLED toggle
                 NextCard(
                     cornerRadius = 20.dp,
                     border = cardBorder,
@@ -625,7 +674,7 @@ private fun MainLauncherHomeScreen(
                     }
                 }
 
-                // Pill linex Project sebagai pintu masuk ke Weave
+                // linex Project pill entry to Weave
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -705,7 +754,7 @@ private fun LauncherModuleCard(
 }
 
 /**
- * Helper opsional jika ingin membuka Activity terpisah lewat Intent standar Android.
+ * Optional helper to open a separate Activity via standard Android Intent.
  */
 fun launchModuleActivity(context: Context, targetClass: Class<out AndroidActivity>) {
     val intent = Intent(context, targetClass).apply {
