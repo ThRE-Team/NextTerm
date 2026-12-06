@@ -1317,7 +1317,7 @@ private object BackupEngine {
         var process: Process? = null
         var os: DataOutputStream? = null
         return try {
-            process = Runtime.getRuntime().exec("su")
+            process = Runtime.getRuntime().exec(arrayOf("su", "-M"))
             os = DataOutputStream(process.outputStream)
             for (cmd in commands) {
                 os.writeBytes("$cmd\n")
@@ -1360,7 +1360,7 @@ private fun checkRootAvailable(): Boolean {
     var process: Process? = null
     var os: DataOutputStream? = null
     return try {
-        process = Runtime.getRuntime().exec("su")
+        process = Runtime.getRuntime().exec(arrayOf("su", "-M"))
         os = DataOutputStream(process.outputStream)
         os.writeBytes("id\n")
         os.writeBytes("exit\n")
@@ -1487,7 +1487,7 @@ private fun performRestoreWithPermissions(
             val json = readJsonObjectFromFile(jsonFile)
             if (json.has("granted_permissions")) {
                 val permArray = json.getJSONArray("granted_permissions")
-                val su = Runtime.getRuntime().exec("su")
+                val su = Runtime.getRuntime().exec(arrayOf("su", "-M"))
                 val os = DataOutputStream(su.outputStream)
                 for (i in 0 until permArray.length()) {
                     val permission = permArray.getString(i)
@@ -1510,7 +1510,7 @@ private fun spoofPlayStoreInstaller(pkgName: String): Boolean {
     var su: Process? = null
     var os: DataOutputStream? = null
     return try {
-        su = Runtime.getRuntime().exec("su")
+        su = Runtime.getRuntime().exec(arrayOf("su", "-M"))
         os = DataOutputStream(su.outputStream)
 
         val script = """
@@ -1606,7 +1606,7 @@ private fun executeSystemToolAction(context: Context, action: String, pkgName: S
     var su: Process? = null
     var os: DataOutputStream? = null
     try {
-        su = Runtime.getRuntime().exec("su")
+        su = Runtime.getRuntime().exec(arrayOf("su", "-M"))
         os = DataOutputStream(su.outputStream)
 
         when (action) {
