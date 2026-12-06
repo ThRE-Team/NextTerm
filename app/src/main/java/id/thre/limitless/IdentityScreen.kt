@@ -225,7 +225,7 @@ fun IdentityScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Badge,
                                     contentDescription = null,
-                                    tint = ThreAccentMint
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                                 Column {
                                     Text(
