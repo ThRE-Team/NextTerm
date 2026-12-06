@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.EditNote
@@ -88,6 +89,8 @@ import id.thre.apps.NextBackupScreen
 import id.thre.apps.WeaveScreen
 import id.thre.kieboard.KieboardScreen
 import id.thre.limitless.LimitlessAddonScreen
+import id.thre.limitless.IdentityScreen
+import id.thre.limitless.SocScreen
 import id.thre.term.NTermScreenStandalone
 import id.thre.ui.EnjoyCustomizationSection
 import id.thre.ui.EnjoyTheme
@@ -109,7 +112,8 @@ private enum class LauncherRoute {
     BACKUP,
     KIEBOARD,
     EDITOR,
-    LIMITLESS,
+    IDENTITY,
+    SOC,
     WEAVE
 }
 
@@ -136,7 +140,8 @@ class Activity : ComponentActivity() {
                             onOpenBackup = { currentRoute = LauncherRoute.BACKUP },
                             onOpenKieboard = { currentRoute = LauncherRoute.KIEBOARD },
                             onOpenEditor = { currentRoute = LauncherRoute.EDITOR },
-                            onOpenLimitless = { currentRoute = LauncherRoute.LIMITLESS },
+                            onOpenIdentity = { currentRoute = LauncherRoute.IDENTITY },
+                            onOpenSoc = { currentRoute = LauncherRoute.SOC },
                             onOpenWeave = { currentRoute = LauncherRoute.WEAVE }
                         )
                     }
@@ -165,8 +170,14 @@ class Activity : ComponentActivity() {
                         )
                     }
 
-                    LauncherRoute.LIMITLESS -> {
-                        LimitlessAddonScreen(
+                    LauncherRoute.IDENTITY -> {
+                        IdentityScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+                    
+                    LauncherRoute.SOC -> {
+                        SocScreen(
                             onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
@@ -399,7 +410,8 @@ private fun MainLauncherHomeScreen(
     onOpenBackup: () -> Unit,
     onOpenKieboard: () -> Unit,
     onOpenEditor: () -> Unit,
-    onOpenLimitless: () -> Unit,
+    onOpenIdentity: () -> Unit,
+    onOpenSoc: () -> Unit,
     onOpenWeave: () -> Unit
 ) {
     val context = LocalContext.current
@@ -520,17 +532,34 @@ private fun MainLauncherHomeScreen(
 
                 // Baris 3 (Kondisional): Limitless Addon — hanya tampil jika kernel didukung
                 AnimatedVisibility(visible = isLimitlessSupported) {
-                    LauncherModuleCard(
-                        title = "Limitless Addon",
-                        subtitle = "Kernel Identity & S-OC manager",
-                        icon = Icons.Filled.Speed,
-                        iconTint = ThreAccentBlue,
-                        cardBorder = cardBorder,
-                        contentTint = contentTint,
-                        subTint = subTint,
-                        onClick = onOpenLimitless,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        LauncherModuleCard(
+                            title = "Identity",
+                            subtitle = "Kernel uname spoofer",
+                            icon = Icons.Filled.Badge,
+                            iconTint = ThreAccentMint,
+                            cardBorder = cardBorder,
+                            contentTint = contentTint,
+                            subTint = subTint,
+                            onClick = onOpenIdentity,
+                            modifier = Modifier.weight(1f)
+                        )
+                
+                        LauncherModuleCard(
+                            title = "S-OC",
+                            subtitle = "Frequency & power level",
+                            icon = Icons.Filled.Speed,
+                            iconTint = ThreAccentBlue,
+                            cardBorder = cardBorder,
+                            contentTint = contentTint,
+                            subTint = subTint,
+                            onClick = onOpenSoc,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
                 // Kartu Pengaturan Tema EnjoyTheme dengan ikon tap Mode AMOLED di sebelah judul
