@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -225,6 +224,12 @@ fun CpuScreen(
                     }
                 }
             } else {
+                val commonGovs = remember(current.policies) {
+                    current.policies
+                        .flatMap { it.availableGovernors }
+                        .distinct()
+                }
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -233,7 +238,6 @@ fun CpuScreen(
                     contentPadding = PaddingValues(top = 12.dp, bottom = navBarPadding),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Status Log Banner (Output mirip CLI script cpu)
                     if (!statusLog.isNullOrBlank()) {
                         item {
                             NextCard(
@@ -262,12 +266,6 @@ fun CpuScreen(
                         }
                     }
 
-                    // Global Governor Quick Bar (Kompatibel script `cpu <governor>`)
-                    val commonGovs = remember(current.policies) {
-                        current.policies
-                            .flatMap { it.availableGovernors }
-                            .distinct()
-                    }
                     if (commonGovs.isNotEmpty()) {
                         item {
                             NextCard(
@@ -311,7 +309,8 @@ fun CpuScreen(
                                         commonGovs.forEach { gov ->
                                             val allMatch = current.policies.isNotEmpty() &&
                                                 current.policies.all { it.governor == gov }
-                                            FilterChip(
+                                            GlobalGovernorChip(
+                                                governor = gov,
                                                 selected = allMatch,
                                                 enabled = !isApplying,
                                                 onClick = {
@@ -337,29 +336,7 @@ fun CpuScreen(
                                                             Toast.LENGTH_SHORT
                                                         ).show()
                                                     }
-                                                },
-                                                label = {
-                                                    Text(
-                                                        text = gov,
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = if (allMatch) FontWeight.Bold else FontWeight.Medium
-                                                    )
-                                                },
-                                                leadingIcon = if (allMatch) {
-                                                    {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.Check,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    }
-                                                } else {
-                                                    null
-                                                },
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                                )
+                                                }
                                             )
                                         }
                                     }
@@ -368,7 +345,6 @@ fun CpuScreen(
                         }
                     }
 
-                    // Per-Cluster Cards (policy0 Little, policy4 Big, policy7 Prime, dll.)
                     itemsIndexed(
                         items = current.policies,
                         key = { _, policy -> policy.id }
@@ -410,7 +386,6 @@ fun CpuScreen(
                         )
                     }
 
-                    // Persistence Card (/data/adb/service.d/n_cpu.sh)
                     item {
                         NextCard(
                             cornerRadius = 20.dp,
@@ -488,6 +463,42 @@ fun CpuScreen(
             }
         }
     }
+}
+
+@Composable
+private fun GlobalGovernorChip(
+    governor: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        enabled = enabled,
+        onClick = onClick,
+        label = {
+            Text(
+                text = governor,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
+        },
+        leadingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        } else {
+            null
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    )
 }
 
 @Composable
@@ -573,7 +584,6 @@ private fun CpuPolicyCard(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
             )
 
-            // Governor Picker
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -631,13 +641,11 @@ private fun CpuPolicyCard(
                 }
             }
 
-            // Min & Max Frequency Pickers
             if (policy.availableFreqsKhz.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Min Freq
                     Box(modifier = Modifier.weight(1f)) {
                         OutlinedButton(
                             onClick = { expandMinMenu = true },
@@ -679,7 +687,6 @@ private fun CpuPolicyCard(
                         }
                     }
 
-                    // Max Freq
                     Box(modifier = Modifier.weight(1f)) {
                         OutlinedButton(
                             onClick = { expandMaxMenu = true },
@@ -918,7 +925,6 @@ private fun applyPolicySettings(
             appendLine("echo \"$safeGov\" > \"$path/scaling_governor\" 2>/dev/null")
         }
         if (minKhz > 0L && maxKhz >= minKhz) {
-            // Set max terlebih dahulu jika naik, atau min terlebih dahulu jika turun
             if (minKhz > policy.maxFreqKhz) {
                 appendLine("chmod 644 \"$path/scaling_max_freq\" 2>/dev/null")
                 appendLine("echo \"$maxKhz\" > \"$path/scaling_max_freq\" 2>/dev/null")
