@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
@@ -189,7 +190,9 @@ fun IoNetScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(20.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -203,7 +206,14 @@ fun IoNetScreen(
                                 text = "Root Access Required",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = contentTint
+                                color = contentTint,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "I/O scheduler and TCP congestion controls require superuser (su) access to read and write /sys/block and /proc/sys/net/ipv4.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = subTint,
+                                textAlign = TextAlign.Center
                             )
                             Button(onClick = { reloadState(syncInputs = true) }) {
                                 Text("Retry")
