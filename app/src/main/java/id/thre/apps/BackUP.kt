@@ -1279,9 +1279,18 @@ private object BackupEngine {
         if (restoreData) {
             cmds.add(
                 "if [ -f \"\$TMP_DIR/data.tar\" ]; then " +
-                    "UID_VAL=\$(dumpsys package '$pkgName' | grep -m1 'userId=' | grep -oE '[0-9]+'); " +
-                    "tar -xf \"\$TMP_DIR/data.tar\" -C /data/data; " +
-                    "if [ -n \"\$UID_VAL\" ]; then chown -R \"\$UID_VAL:\$UID_VAL\" '/data/data/$pkgName'; fi; " +
+                    "UID_VAL=\$(dumpsys package '$pkgName' | grep -m1 -E 'userId=|appId=' | grep -oE '[0-9]+'); " +
+                    "DATA_DST='/data/user/0/$pkgName'; " +
+                    "[ -d '/data/user/0' ] || DATA_DST='/data/data/$pkgName'; " +
+                    "rm -rf \"\$DATA_DST/cache\" \"\$DATA_DST/code_cache\" 2>/dev/null || true; " +
+                    "tar -xf \"\$TMP_DIR/data.tar\" -C \"\$(dirname \"\$DATA_DST\")\"; " +
+                    "if [ -n \"\$UID_VAL\" ]; then " +
+                        "chown -R \"\$UID_VAL:\$UID_VAL\" \"\$DATA_DST\"; " +
+                        "chmod 700 \"\$DATA_DST\"; " +
+                    "else " +
+                        "chmod 771 \"\$DATA_DST\"; " +
+                    "fi; " +
+                    "restorecon -R \"\$DATA_DST\" 2>/dev/null || true; " +
                     "fi"
             )
         }
