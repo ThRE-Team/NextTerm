@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DeveloperMode
+import androidx.compose.material.icons.filled.DiscFull
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ExpandLess
@@ -70,6 +71,7 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -107,11 +109,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import id.thre.apps.AdbFastbootScreen
 import id.thre.apps.BatteryTunerScreen
 import id.thre.apps.DevOptionsScreen
 import id.thre.apps.EditTextScreen
 import id.thre.apps.FEScreen
 import id.thre.apps.NextBackupScreen
+import id.thre.apps.PartitionScreen
 import id.thre.apps.SystemPropsScreen
 import id.thre.apps.ThermalKcalScreen
 import id.thre.apps.WeaveScreen
@@ -152,6 +156,8 @@ private enum class LauncherRoute {
     THERMAL_KCAL,
     SYSTEM_PROPS,
     DEV_OPTIONS,
+    ADB_FASTBOOT,
+    PARTITIONS,
     IDENTITY,
     SOC,
     WEAVE
@@ -181,6 +187,8 @@ private val ALL_LAUNCHER_MODULES = listOf(
     LauncherModuleSpec("THERMAL_KCAL", "Thermal & KCAL", "SoC thermal & display color", Icons.Filled.Thermostat, LauncherRoute.THERMAL_KCAL),
     LauncherModuleSpec("SYSTEM_PROPS", "System Props", "getprop & resetprop tweaker", Icons.Filled.Tune, LauncherRoute.SYSTEM_PROPS),
     LauncherModuleSpec("DEV_OPTIONS", "Dev Options", "Stealth system & debug", Icons.Filled.DeveloperMode, LauncherRoute.DEV_OPTIONS),
+    LauncherModuleSpec("ADB_FASTBOOT", "ADB & Fastboot", "OTG & Wireless host tool", Icons.Filled.Usb, LauncherRoute.ADB_FASTBOOT),
+    LauncherModuleSpec("PARTITIONS", "Partitions", "Backup, flash & loop mount", Icons.Filled.DiscFull, LauncherRoute.PARTITIONS),
     LauncherModuleSpec("IDENTITY", "Identity", "Kernel uname spoofer", Icons.Filled.Badge, LauncherRoute.IDENTITY, requiresLimitless = true),
     LauncherModuleSpec("SOC", "S-OC", "Kernel power level", Icons.Filled.Speed, LauncherRoute.SOC, requiresLimitless = true)
 )
@@ -289,6 +297,18 @@ class Activity : ComponentActivity() {
 
                     LauncherRoute.DEV_OPTIONS -> {
                         DevOptionsScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.ADB_FASTBOOT -> {
+                        AdbFastbootScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.PARTITIONS -> {
+                        PartitionScreen(
                             onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
