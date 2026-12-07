@@ -60,6 +60,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
@@ -92,6 +93,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,6 +108,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -368,9 +371,7 @@ private fun executeRootReboot(reason: String?): Boolean {
 @Composable
 private fun MainLauncherTopBar(
     versionSubtitle: String,
-    isEditMode: Boolean,
     pillBorder: BorderStroke?,
-    onToggleEditMode: () -> Unit,
     onMinimizeClick: () -> Unit,
     onCloseClick: () -> Unit
 ) {
@@ -448,18 +449,6 @@ private fun MainLauncherTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(horizontal = 2.dp)
                 ) {
-                    IconButton(
-                        onClick = onToggleEditMode,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isEditMode) Icons.Filled.Check else Icons.Filled.Edit,
-                            contentDescription = if (isEditMode) "Done Editing" else "Edit Layout",
-                            tint = if (isEditMode) MaterialTheme.colorScheme.primary else pillContentColor,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-
                     IconButton(
                         onClick = onMinimizeClick,
                         modifier = Modifier.size(38.dp)
@@ -577,6 +566,9 @@ private fun MainLauncherHomeScreen(
     val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
     var themeCardExpanded by remember { mutableStateOf(prefs.getBoolean("fe_menu_theme_expanded", true)) }
+    var gridColumns by remember {
+        mutableIntStateOf(prefs.getInt("fe_menu_grid_columns", 2).coerceIn(2, 3))
+    }
 
     val defaultModuleIds = remember { ALL_LAUNCHER_MODULES.map { it.id } }
     var activeModuleIds by remember {
@@ -609,6 +601,7 @@ private fun MainLauncherHomeScreen(
             when (key) {
                 "enable_amoled" -> amoledEnabled = sp.getBoolean("enable_amoled", false)
                 "fe_menu_theme_expanded" -> themeCardExpanded = sp.getBoolean("fe_menu_theme_expanded", true)
+                "fe_menu_grid_columns" -> gridColumns = sp.getInt("fe_menu_grid_columns", 2).coerceIn(2, 3)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -648,9 +641,7 @@ private fun MainLauncherHomeScreen(
             topBar = {
                 MainLauncherTopBar(
                     versionSubtitle = versionTag,
-                    isEditMode = isEditMode,
                     pillBorder = cardBorder,
-                    onToggleEditMode = { isEditMode = !isEditMode },
                     onMinimizeClick = { activity?.moveTaskToBack(true) },
                     onCloseClick = { activity?.finishAndRemoveTask() }
                 )
@@ -672,56 +663,88 @@ private fun MainLauncherHomeScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "Edit Launcher Layout",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (hiddenModules.isNotEmpty()) {
+                                Text(
+                                    text = "Edit Layout",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    // Toggle 2 Kolom / 3 Kolom
                                     OutlinedButton(
-                                        onClick = { showAddModuleDialog = true },
+                                        onClick = {
+                                            val nextCols = if (gridColumns == 2) 3 else 2
+                                            gridColumns = nextCols
+                                            prefs.edit { putInt("fe_menu_grid_columns", nextCols) }
+                                        },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                         shape = RoundedCornerShape(10.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Add,
+                                            imageVector = Icons.Filled.GridView,
                                             contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(15.dp)
                                         )
                                         Spacer(Modifier.width(4.dp))
                                         Text(
-                                            text = "Add (${hiddenModules.size})",
+                                            text = "$gridColumns Col",
                                             style = MaterialTheme.typography.labelMedium
                                         )
                                     }
-                                }
-                                TextButton(
-                                    onClick = { saveModuleOrder(defaultModuleIds) },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "Reset",
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
+
+                                    if (hiddenModules.isNotEmpty()) {
+                                        OutlinedButton(
+                                            onClick = { showAddModuleDialog = true },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Add,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(Modifier.width(3.dp))
+                                            Text(
+                                                text = "Add (${hiddenModules.size})",
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        }
+                                    }
+
+                                    TextButton(
+                                        onClick = {
+                                            saveModuleOrder(defaultModuleIds)
+                                            gridColumns = 2
+                                            prefs.edit { putInt("fe_menu_grid_columns", 2) }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Reset",
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // Dynamic 2-column editable launcher grid
+                // Dynamic 2-column or 3-column editable launcher grid
                 if (visibleModules.isEmpty()) {
                     NextCard(
                         cornerRadius = 20.dp,
@@ -757,10 +780,11 @@ private fun MainLauncherHomeScreen(
                         }
                     }
                 } else {
-                    visibleModules.chunked(2).forEach { rowItems ->
+                    val gridSpacing = if (gridColumns == 3) 10.dp else 12.dp
+                    visibleModules.chunked(gridColumns).forEach { rowItems ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(gridSpacing)
                         ) {
                             rowItems.forEach { spec ->
                                 val visibleIdx = visibleModules.indexOf(spec)
@@ -769,6 +793,7 @@ private fun MainLauncherHomeScreen(
 
                                 EditableLauncherModuleCard(
                                     spec = spec,
+                                    gridColumns = gridColumns,
                                     isEditMode = isEditMode,
                                     canMovePrev = prevSpec != null,
                                     canMoveNext = nextSpec != null,
@@ -806,14 +831,14 @@ private fun MainLauncherHomeScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            if (rowItems.size == 1) {
+                            repeat(gridColumns - rowItems.size) {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
                 }
 
-                // EnjoyTheme customization card with AMOLED & collapse toggle
+                // EnjoyTheme customization card with Edit Layout, AMOLED & collapse toggle (Opsi C)
                 NextCard(
                     cornerRadius = 20.dp,
                     border = cardBorder,
@@ -858,6 +883,23 @@ private fun MainLauncherHomeScreen(
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                // Tombol Edit Layout dipindahkan ke sini (Opsi C)
+                                IconButton(
+                                    onClick = { isEditMode = !isEditMode },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isEditMode) Icons.Filled.Check else Icons.Filled.Edit,
+                                        contentDescription = if (isEditMode) "Done Editing" else "Edit Layout",
+                                        tint = if (isEditMode) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            subTint
+                                        },
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+
                                 IconButton(
                                     onClick = {
                                         val nextState = !amoledEnabled
@@ -1017,6 +1059,7 @@ private fun MainLauncherHomeScreen(
 @Composable
 private fun EditableLauncherModuleCard(
     spec: LauncherModuleSpec,
+    gridColumns: Int,
     isEditMode: Boolean,
     canMovePrev: Boolean,
     canMoveNext: Boolean,
@@ -1029,87 +1072,160 @@ private fun EditableLauncherModuleCard(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isCompactThreeCol = gridColumns >= 3
+
     NextCard(
-        cornerRadius = 20.dp,
+        cornerRadius = if (isCompactThreeCol) 16.dp else 20.dp,
         border = if (isEditMode) {
             BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.75f))
         } else {
             cardBorder
         },
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(if (isCompactThreeCol) 16.dp else 20.dp))
             .clickable(enabled = !isEditMode, onClick = onClick)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        if (isCompactThreeCol) {
+            // Mode 3 Kolom: Ikon & Title saja (centered & compact)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = spec.icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(26.dp)
-                )
-
                 if (isEditMode) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         IconButton(
                             onClick = onMovePrev,
                             enabled = canMovePrev,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(22.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                                 contentDescription = "Move Left/Up",
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                         IconButton(
                             onClick = onMoveNext,
                             enabled = canMoveNext,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(22.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = "Move Right/Down",
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                         IconButton(
                             onClick = onRemove,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(22.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
                                 contentDescription = "Remove Card",
                                 tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
                 }
-            }
 
-            Text(
-                text = spec.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = contentTint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = spec.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = subTint,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+                Icon(
+                    imageVector = spec.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+
+                Text(
+                    text = spec.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = contentTint,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        } else {
+            // Mode 2 Kolom: Tampilan lengkap (Ikon, Title & Subtitle)
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = spec.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp)
+                    )
+
+                    if (isEditMode) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = onMovePrev,
+                                enabled = canMovePrev,
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                    contentDescription = "Move Left/Up",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = onMoveNext,
+                                enabled = canMoveNext,
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = "Move Right/Down",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = onRemove,
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Remove Card",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = spec.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = contentTint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = spec.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = subTint,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
