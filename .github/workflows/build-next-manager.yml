@@ -1,4 +1,4 @@
-name: Build Next Manager
+name: Build N-Manager
 
 on:
   push:
@@ -54,9 +54,9 @@ jobs:
       - id: set-matrix
         run: |
           if [ "${{ github.event.inputs.build_spoof }}" == "true" ]; then
-            echo 'matrix={"include":[{"word1":"id","word2":"next","word3":"manager","label":"Next_Manager"},{"word1":"id","word2":"i","word3":"bi","label":"Next_Spoof"}]}' >> "$GITHUB_OUTPUT"
+            echo 'matrix={"include":[{"word1":"id","word2":"next","word3":"manager","label":"N-Manager"},{"word1":"id","word2":"i","word3":"bi","label":"N-Spoof"}]}' >> "$GITHUB_OUTPUT"
           else
-            echo 'matrix={"include":[{"word1":"id","word2":"next","word3":"manager","label":"Next_Manager"}]}' >> "$GITHUB_OUTPUT"
+            echo 'matrix={"include":[{"word1":"id","word2":"next","word3":"manager","label":"N-Manager"}]}' >> "$GITHUB_OUTPUT"
           fi
 
   build-all:
@@ -89,33 +89,6 @@ jobs:
         with:
           ndk-version: r29
 
-      - name: Resolve Version Metadata (Tag & Commit)
-        id: meta
-        working-directory: term-repo
-        run: |
-          RAW_DESC=$(git describe --tags --long --always 2>/dev/null || true)
-          SHORT_COMMIT=$(git rev-parse --short HEAD)
-
-          if [[ "$RAW_DESC" =~ ^(v?[0-9]+\.[0-9]+)\.[0-9]+-([0-9]+)-(g[0-9a-fA-F]+)$ ]]; then
-            SHORT_VER="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
-            APP_VERSION="${SHORT_VER}-${BASH_REMATCH[3]}"
-          elif [ -n "$RAW_DESC" ]; then
-            SHORT_VER="${RAW_DESC%%-g*}"
-            APP_VERSION="$RAW_DESC"
-          else
-            SHORT_VER="v1.0.0"
-            APP_VERSION="v1.0.0-g${SHORT_COMMIT}"
-          fi
-
-          SAFE_SHORT_VER=$(echo "$SHORT_VER" | sed 's/[^a-zA-Z0-9._-]/-/g')
-          SAFE_VERSION=$(echo "$APP_VERSION" | sed 's/[^a-zA-Z0-9._-]/-/g')
-
-          echo "short_version=$SAFE_SHORT_VER" >> "$GITHUB_OUTPUT"
-          echo "version=$SAFE_VERSION" >> "$GITHUB_OUTPUT"
-          echo "commit=$SHORT_COMMIT" >> "$GITHUB_OUTPUT"
-          echo "Resolved Release Version: $SAFE_SHORT_VER"
-          echo "Resolved App Version: $SAFE_VERSION"
-
       - name: Clone KernelSU Next
         uses: actions/checkout@v4
         with:
@@ -123,6 +96,32 @@ jobs:
           ref: ${{ github.event.inputs.ksu_branch || 'dev' }}
           path: ksu-src
           fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve Version Metadata
+        id: meta
+        run: |
+          KSU_DESC=$(git -C ksu-src describe --tags --long --always 2>/dev/null || true)
+          if [[ "$KSU_DESC" =~ ^(v?[0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            KSU_TAG="${BASH_REMATCH[1]}"
+          elif [ -n "$KSU_DESC" ]; then
+            KSU_TAG="${KSU_DESC%%-*}"
+          else
+            KSU_TAG="v3.4.2"
+          fi
+
+          NTERM_COMMIT=$(git -C term-repo rev-parse --short HEAD)
+
+          COMBINED_VER="${KSU_TAG}-g${NTERM_COMMIT}"
+
+          SAFE_SHORT_VER=$(echo "$KSU_TAG" | sed 's/[^a-zA-Z0-9._-]/-/g')
+          SAFE_VERSION=$(echo "$COMBINED_VER" | sed 's/[^a-zA-Z0-9._-]/-/g')
+
+          echo "short_version=$SAFE_SHORT_VER" >> "$GITHUB_OUTPUT"
+          echo "version=$SAFE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "commit=$NTERM_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "Resolved KSU Tag: $SAFE_SHORT_VER"
+          echo "Resolved Combined Version: $SAFE_VERSION"
 
       - name: Apply Enjoy Config
         env:
@@ -356,7 +355,7 @@ jobs:
         if: ${{ startsWith(github.ref, 'refs/tags/') || github.event.inputs.create_release == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.meta.outputs.short_version }}
-          name: "Next Manager ${{ steps.meta.outputs.short_version }}"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.meta.outputs.version }}
+          name: "N-Manager ${{ steps.meta.outputs.version }}"
           generate_release_notes: true
           files: dist/*.apk
