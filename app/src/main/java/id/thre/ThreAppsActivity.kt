@@ -19,9 +19,16 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +37,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -42,8 +51,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Badge
@@ -54,7 +61,6 @@ import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.DiscFull
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -72,10 +78,13 @@ import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -92,22 +101,35 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.core.content.edit
 import id.thre.apps.AdbFastbootScreen
 import id.thre.apps.BatteryTunerScreen
@@ -139,6 +161,10 @@ import java.util.Collections
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val MIN_GRID_COLUMNS = 1
+private const val MAX_GRID_COLUMNS = 5
+private const val DEFAULT_GRID_COLUMNS = 2
 
 private enum class LauncherRoute {
     HOME,
@@ -172,6 +198,22 @@ private data class LauncherModuleSpec(
     val requiresLimitless: Boolean = false
 )
 
+private data class LauncherModulePlacement(
+    val id: String,
+    val columnSpan: Int = 1
+)
+
+private data class ResolvedModuleCell(
+    val spec: LauncherModuleSpec,
+    val placement: LauncherModulePlacement,
+    val effectiveSpan: Int
+)
+
+private data class PackedLauncherRow(
+    val cells: List<ResolvedModuleCell>,
+    val remainingSpan: Int
+)
+
 private val ALL_LAUNCHER_MODULES = listOf(
     LauncherModuleSpec("TERMINAL", "N-Term", "Root shell & split FM", Icons.Filled.Terminal, LauncherRoute.TERMINAL),
     LauncherModuleSpec("BACKUP", "Back-UP", "App & data backup", Icons.Filled.Archive, LauncherRoute.BACKUP),
@@ -192,6 +234,81 @@ private val ALL_LAUNCHER_MODULES = listOf(
     LauncherModuleSpec("IDENTITY", "Identity", "Kernel uname spoofer", Icons.Filled.Badge, LauncherRoute.IDENTITY, requiresLimitless = true),
     LauncherModuleSpec("SOC", "S-OC", "Kernel power level", Icons.Filled.Speed, LauncherRoute.SOC, requiresLimitless = true)
 )
+
+private fun loadSavedPlacements(
+    prefs: SharedPreferences,
+    defaultPlacements: List<LauncherModulePlacement>
+): List<LauncherModulePlacement> {
+    val savedPlacementsRaw = prefs.getString("fe_menu_module_placements", null)
+    if (savedPlacementsRaw != null) {
+        if (savedPlacementsRaw.isBlank()) return emptyList()
+        return savedPlacementsRaw.split(",").mapNotNull { token ->
+            val parts = token.split(":")
+            val id = parts.getOrNull(0)?.trim().orEmpty()
+            val span = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(1, MAX_GRID_COLUMNS) ?: 1
+            if (ALL_LAUNCHER_MODULES.any { it.id == id }) {
+                LauncherModulePlacement(id = id, columnSpan = span)
+            } else {
+                null
+            }
+        }
+    }
+
+    // Legacy migration from older fe_menu_active_modules preference
+    val legacySaved = prefs.getString("fe_menu_active_modules", null)
+    if (legacySaved != null) {
+        if (legacySaved.isBlank()) return emptyList()
+        return legacySaved.split(",").mapNotNull { rawId ->
+            val id = rawId.trim()
+            if (ALL_LAUNCHER_MODULES.any { it.id == id }) {
+                LauncherModulePlacement(id = id, columnSpan = 1)
+            } else {
+                null
+            }
+        }
+    }
+
+    return defaultPlacements
+}
+
+private fun serializePlacements(placements: List<LauncherModulePlacement>): String =
+    placements.joinToString(",") { "${it.id}:${it.columnSpan}" }
+
+private fun packModulesIntoRows(
+    cells: List<ResolvedModuleCell>,
+    maxColumns: Int
+): List<PackedLauncherRow> {
+    if (cells.isEmpty()) return emptyList()
+    val rows = mutableListOf<PackedLauncherRow>()
+    var currentRowCells = mutableListOf<ResolvedModuleCell>()
+    var usedSpan = 0
+
+    for (cell in cells) {
+        val span = cell.effectiveSpan.coerceIn(1, maxColumns)
+        if (usedSpan > 0 && usedSpan + span > maxColumns) {
+            rows.add(
+                PackedLauncherRow(
+                    cells = currentRowCells.toList(),
+                    remainingSpan = (maxColumns - usedSpan).coerceAtLeast(0)
+                )
+            )
+            currentRowCells = mutableListOf()
+            usedSpan = 0
+        }
+        currentRowCells.add(cell)
+        usedSpan += span
+    }
+
+    if (currentRowCells.isNotEmpty()) {
+        rows.add(
+            PackedLauncherRow(
+                cells = currentRowCells.toList(),
+                remainingSpan = (maxColumns - usedSpan).coerceAtLeast(0)
+            )
+        )
+    }
+    return rows
+}
 
 class Activity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -368,9 +485,7 @@ private fun executeRootReboot(reason: String?): Boolean {
 @Composable
 private fun MainLauncherTopBar(
     versionSubtitle: String,
-    isEditMode: Boolean,
     pillBorder: BorderStroke?,
-    onToggleEditMode: () -> Unit,
     onMinimizeClick: () -> Unit,
     onCloseClick: () -> Unit
 ) {
@@ -448,18 +563,6 @@ private fun MainLauncherTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(horizontal = 2.dp)
                 ) {
-                    IconButton(
-                        onClick = onToggleEditMode,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isEditMode) Icons.Filled.Check else Icons.Filled.Edit,
-                            contentDescription = if (isEditMode) "Done Editing" else "Edit Layout",
-                            tint = if (isEditMode) MaterialTheme.colorScheme.primary else pillContentColor,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-
                     IconButton(
                         onClick = onMinimizeClick,
                         modifier = Modifier.size(38.dp)
@@ -566,6 +669,7 @@ private fun MainLauncherHomeScreen(
     onNavigate: (LauncherRoute) -> Unit
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val activity = remember(context) { context.findHostActivity() }
     val versionTag = remember(context) { resolveLauncherVersionTag(context) }
 
@@ -577,31 +681,55 @@ private fun MainLauncherHomeScreen(
     val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
     var themeCardExpanded by remember { mutableStateOf(prefs.getBoolean("fe_menu_theme_expanded", true)) }
-
-    val defaultModuleIds = remember { ALL_LAUNCHER_MODULES.map { it.id } }
-    var activeModuleIds by remember {
-        val saved = prefs.getString("fe_menu_active_modules", null)
-        val parsed = if (saved != null) {
-            if (saved.isBlank()) {
-                emptyList()
-            } else {
-                saved.split(",").filter { id -> ALL_LAUNCHER_MODULES.any { it.id == id } }
-            }
-        } else {
-            defaultModuleIds
-        }
-        mutableStateOf(parsed)
+    var gridColumns by remember {
+        mutableIntStateOf(
+            prefs.getInt("fe_menu_grid_columns", DEFAULT_GRID_COLUMNS)
+                .coerceIn(MIN_GRID_COLUMNS, MAX_GRID_COLUMNS)
+        )
     }
+
+    val defaultPlacements = remember {
+        ALL_LAUNCHER_MODULES.map { LauncherModulePlacement(id = it.id, columnSpan = 1) }
+    }
+    var modulePlacements by remember {
+        mutableStateOf(loadSavedPlacements(prefs, defaultPlacements))
+    }
+
     var isEditMode by remember { mutableStateOf(false) }
     var showAddModuleDialog by remember { mutableStateOf(false) }
 
+    // Drag & Drop reordering state
+    var draggingModuleId by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    val cardBoundsMap = remember { mutableStateMapOf<String, Rect>() }
+
     BackHandler(enabled = isEditMode) {
         isEditMode = false
+        draggingModuleId = null
+        dragOffset = Offset.Zero
     }
 
-    fun saveModuleOrder(newList: List<String>) {
-        activeModuleIds = newList
-        prefs.edit { putString("fe_menu_active_modules", newList.joinToString(",")) }
+    fun savePlacements(newList: List<LauncherModulePlacement>) {
+        modulePlacements = newList
+        prefs.edit {
+            putString("fe_menu_module_placements", serializePlacements(newList))
+        }
+    }
+
+    fun updateGridColumns(newCols: Int) {
+        val clamped = newCols.coerceIn(MIN_GRID_COLUMNS, MAX_GRID_COLUMNS)
+        gridColumns = clamped
+        prefs.edit {
+            putInt("fe_menu_grid_columns", clamped)
+        }
+    }
+
+    fun updateCardSpan(moduleId: String, newSpan: Int) {
+        val clampedSpan = newSpan.coerceIn(1, gridColumns)
+        val updated = modulePlacements.map { item ->
+            if (item.id == moduleId) item.copy(columnSpan = clampedSpan) else item
+        }
+        savePlacements(updated)
     }
 
     DisposableEffect(prefs) {
@@ -609,23 +737,34 @@ private fun MainLauncherHomeScreen(
             when (key) {
                 "enable_amoled" -> amoledEnabled = sp.getBoolean("enable_amoled", false)
                 "fe_menu_theme_expanded" -> themeCardExpanded = sp.getBoolean("fe_menu_theme_expanded", true)
+                "fe_menu_grid_columns" -> gridColumns = sp.getInt("fe_menu_grid_columns", DEFAULT_GRID_COLUMNS)
+                    .coerceIn(MIN_GRID_COLUMNS, MAX_GRID_COLUMNS)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    val visibleModules = remember(activeModuleIds, isLimitlessSupported) {
-        activeModuleIds.mapNotNull { id ->
-            ALL_LAUNCHER_MODULES.find { it.id == id }
-        }.filter { spec ->
-            !spec.requiresLimitless || isLimitlessSupported
+    val visibleCells = remember(modulePlacements, isLimitlessSupported, gridColumns) {
+        modulePlacements.mapNotNull { placement ->
+            val spec = ALL_LAUNCHER_MODULES.find { it.id == placement.id } ?: return@mapNotNull null
+            if (spec.requiresLimitless && !isLimitlessSupported) return@mapNotNull null
+            ResolvedModuleCell(
+                spec = spec,
+                placement = placement,
+                effectiveSpan = placement.columnSpan.coerceIn(1, gridColumns)
+            )
         }
     }
 
-    val hiddenModules = remember(activeModuleIds, isLimitlessSupported) {
+    val packedRows = remember(visibleCells, gridColumns) {
+        packModulesIntoRows(visibleCells, gridColumns)
+    }
+
+    val hiddenModules = remember(modulePlacements, isLimitlessSupported) {
+        val activeIds = modulePlacements.map { it.id }.toSet()
         ALL_LAUNCHER_MODULES.filter { spec ->
-            spec.id !in activeModuleIds && (!spec.requiresLimitless || isLimitlessSupported)
+            spec.id !in activeIds && (!spec.requiresLimitless || isLimitlessSupported)
         }
     }
 
@@ -648,9 +787,7 @@ private fun MainLauncherHomeScreen(
             topBar = {
                 MainLauncherTopBar(
                     versionSubtitle = versionTag,
-                    isEditMode = isEditMode,
                     pillBorder = cardBorder,
-                    onToggleEditMode = { isEditMode = !isEditMode },
                     onMinimizeClick = { activity?.moveTaskToBack(true) },
                     onCloseClick = { activity?.finishAndRemoveTask() }
                 )
@@ -665,55 +802,138 @@ private fun MainLauncherHomeScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Control bar when Edit Layout Mode is active
+                // Floating Edit Control Bar (triggered by long-pressing any module card)
                 AnimatedVisibility(visible = isEditMode) {
                     NextCard(
-                        cornerRadius = 16.dp,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
+                        cornerRadius = 18.dp,
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "Edit Launcher Layout",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (hiddenModules.isNotEmpty()) {
-                                    OutlinedButton(
-                                        onClick = { showAddModuleDialog = true },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        shape = RoundedCornerShape(10.dp)
+                                Text(
+                                    text = "Drag cards • Drag right edge to resize",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (hiddenModules.isNotEmpty()) {
+                                        OutlinedButton(
+                                            onClick = { showAddModuleDialog = true },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Add,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                text = "Add (${hiddenModules.size})",
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
+                                    }
+
+                                    TextButton(
+                                        onClick = {
+                                            savePlacements(defaultPlacements)
+                                            updateGridColumns(DEFAULT_GRID_COLUMNS)
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Add,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
                                         Text(
-                                            text = "Add (${hiddenModules.size})",
-                                            style = MaterialTheme.typography.labelMedium
+                                            text = "Reset",
+                                            style = MaterialTheme.typography.labelSmall
                                         )
                                     }
+
+                                    Surface(
+                                        onClick = {
+                                            isEditMode = false
+                                            draggingModuleId = null
+                                            dragOffset = Offset.Zero
+                                        },
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = "Done Editing",
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                text = "Done",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
-                                TextButton(
-                                    onClick = { saveModuleOrder(defaultModuleIds) },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "Reset",
-                                        style = MaterialTheme.typography.labelMedium
+                            }
+
+                            // Row/Column Count Selector (Min 1, Max 5)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ViewColumn,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Columns:",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = contentTint
+                                )
+                                (MIN_GRID_COLUMNS..MAX_GRID_COLUMNS).forEach { colCount ->
+                                    FilterChip(
+                                        selected = gridColumns == colCount,
+                                        onClick = {
+                                            updateGridColumns(colCount)
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        },
+                                        label = {
+                                            Text(
+                                                text = "$colCount",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                        ),
+                                        modifier = Modifier.height(28.dp)
                                     )
                                 }
                             }
@@ -721,8 +941,8 @@ private fun MainLauncherHomeScreen(
                     }
                 }
 
-                // Dynamic 2-column editable launcher grid
-                if (visibleModules.isEmpty()) {
+                // Dynamic Bento Grid (1..5 Columns with Drag & Drop + Resize)
+                if (packedRows.isEmpty()) {
                     NextCard(
                         cornerRadius = 20.dp,
                         border = cardBorder,
@@ -757,63 +977,100 @@ private fun MainLauncherHomeScreen(
                         }
                     }
                 } else {
-                    visibleModules.chunked(2).forEach { rowItems ->
+                    packedRows.forEach { row ->
+                        val rowHasDraggingItem = row.cells.any { it.spec.id == draggingModuleId }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .zIndex(if (rowHasDraggingItem) 10f else 0f),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            rowItems.forEach { spec ->
-                                val visibleIdx = visibleModules.indexOf(spec)
-                                val prevSpec = visibleModules.getOrNull(visibleIdx - 1)
-                                val nextSpec = visibleModules.getOrNull(visibleIdx + 1)
+                            row.cells.forEach { cell ->
+                                val spec = cell.spec
+                                val isDragging = draggingModuleId == spec.id
+                                val isCompactCell = gridColumns >= 3 && cell.effectiveSpan == 1
 
-                                EditableLauncherModuleCard(
+                                BentoLauncherModuleCard(
                                     spec = spec,
+                                    effectiveSpan = cell.effectiveSpan,
+                                    maxColumns = gridColumns,
+                                    isCompactCell = isCompactCell,
                                     isEditMode = isEditMode,
-                                    canMovePrev = prevSpec != null,
-                                    canMoveNext = nextSpec != null,
+                                    isDragging = isDragging,
+                                    dragOffset = if (isDragging) dragOffset else Offset.Zero,
                                     cardBorder = cardBorder,
                                     contentTint = contentTint,
                                     subTint = subTint,
-                                    onClick = {
-                                        if (!isEditMode) onNavigate(spec.route)
+                                    onBoundsChanged = { rect ->
+                                        cardBoundsMap[spec.id] = rect
                                     },
-                                    onMovePrev = {
-                                        if (prevSpec != null) {
-                                            val fromIdx = activeModuleIds.indexOf(spec.id)
-                                            val toIdx = activeModuleIds.indexOf(prevSpec.id)
-                                            if (fromIdx != -1 && toIdx != -1) {
-                                                val mutable = activeModuleIds.toMutableList()
+                                    onClick = {
+                                        if (!isEditMode) {
+                                            onNavigate(spec.route)
+                                        }
+                                    },
+                                    onLongPress = {
+                                        if (!isEditMode) {
+                                            isEditMode = true
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                    },
+                                    onDragStart = {
+                                        draggingModuleId = spec.id
+                                        dragOffset = Offset.Zero
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDragDelta = { delta ->
+                                        dragOffset += delta
+                                        val sourceBounds = cardBoundsMap[spec.id] ?: return@BentoLauncherModuleCard
+                                        val draggedCenter = sourceBounds.center + dragOffset
+
+                                        val targetEntry = cardBoundsMap.entries.firstOrNull { (targetId, targetRect) ->
+                                            targetId != spec.id && targetRect.contains(draggedCenter)
+                                        }
+
+                                        if (targetEntry != null) {
+                                            val fromIdx = modulePlacements.indexOfFirst { it.id == spec.id }
+                                            val toIdx = modulePlacements.indexOfFirst { it.id == targetEntry.key }
+                                            if (fromIdx != -1 && toIdx != -1 && fromIdx != toIdx) {
+                                                val mutable = modulePlacements.toMutableList()
                                                 Collections.swap(mutable, fromIdx, toIdx)
-                                                saveModuleOrder(mutable)
+                                                savePlacements(mutable)
+                                                dragOffset = Offset.Zero
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
                                         }
                                     },
-                                    onMoveNext = {
-                                        if (nextSpec != null) {
-                                            val fromIdx = activeModuleIds.indexOf(spec.id)
-                                            val toIdx = activeModuleIds.indexOf(nextSpec.id)
-                                            if (fromIdx != -1 && toIdx != -1) {
-                                                val mutable = activeModuleIds.toMutableList()
-                                                Collections.swap(mutable, fromIdx, toIdx)
-                                                saveModuleOrder(mutable)
-                                            }
+                                    onDragEnd = {
+                                        draggingModuleId = null
+                                        dragOffset = Offset.Zero
+                                    },
+                                    onSpanChange = { newSpan ->
+                                        if (newSpan != cell.effectiveSpan) {
+                                            updateCardSpan(spec.id, newSpan)
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
                                     },
                                     onRemove = {
-                                        saveModuleOrder(activeModuleIds.filterNot { it == spec.id })
+                                        cardBoundsMap.remove(spec.id)
+                                        savePlacements(modulePlacements.filterNot { it.id == spec.id })
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .weight(cell.effectiveSpan.toFloat())
+                                        .zIndex(if (isDragging) 20f else 1f)
                                 )
                             }
-                            if (rowItems.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
+
+                            // Keep trailing slots empty when the next card does not fit in this row
+                            if (row.remainingSpan > 0) {
+                                Spacer(modifier = Modifier.weight(row.remainingSpan.toFloat()))
                             }
                         }
                     }
                 }
 
-                // EnjoyTheme customization card with AMOLED & collapse toggle
+                // EnjoyTheme customization card with AMOLED, Grid Columns & collapse toggle
                 NextCard(
                     cornerRadius = 20.dp,
                     border = cardBorder,
@@ -905,6 +1162,53 @@ private fun MainLauncherHomeScreen(
                                 HorizontalDivider(
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                                 )
+
+                                // Quick Grid Columns setting inside Theme & Appearance
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.ViewColumn,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text(
+                                            text = "Grid Columns",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = contentTint
+                                        )
+                                    }
+
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        (MIN_GRID_COLUMNS..MAX_GRID_COLUMNS).forEach { colCount ->
+                                            FilterChip(
+                                                selected = gridColumns == colCount,
+                                                onClick = { updateGridColumns(colCount) },
+                                                label = {
+                                                    Text(
+                                                        text = "$colCount",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                },
+                                                modifier = Modifier.height(30.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                )
+
                                 EnjoyCustomizationSection()
                             }
                         }
@@ -961,7 +1265,12 @@ private fun MainLauncherHomeScreen(
                         hiddenModules.forEach { spec ->
                             Surface(
                                 onClick = {
-                                    saveModuleOrder(activeModuleIds + spec.id)
+                                    savePlacements(
+                                        modulePlacements + LauncherModulePlacement(
+                                            id = spec.id,
+                                            columnSpan = 1
+                                        )
+                                    )
                                     if (hiddenModules.size <= 1) {
                                         showAddModuleDialog = false
                                     }
@@ -1014,102 +1323,217 @@ private fun MainLauncherHomeScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EditableLauncherModuleCard(
+private fun BentoLauncherModuleCard(
     spec: LauncherModuleSpec,
+    effectiveSpan: Int,
+    maxColumns: Int,
+    isCompactCell: Boolean,
     isEditMode: Boolean,
-    canMovePrev: Boolean,
-    canMoveNext: Boolean,
+    isDragging: Boolean,
+    dragOffset: Offset,
     cardBorder: BorderStroke?,
     contentTint: Color,
     subTint: Color,
+    onBoundsChanged: (Rect) -> Unit,
     onClick: () -> Unit,
-    onMovePrev: () -> Unit,
-    onMoveNext: () -> Unit,
+    onLongPress: () -> Unit,
+    onDragStart: () -> Unit,
+    onDragDelta: (Offset) -> Unit,
+    onDragEnd: () -> Unit,
+    onSpanChange: (Int) -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scale by animateFloatAsState(
+        targetValue = if (isDragging) 1.05f else 1f,
+        label = "cardDragScale"
+    )
+    var cardWidthPx by remember { mutableFloatStateOf(0f) }
+    var resizeDragAccumulator by remember { mutableFloatStateOf(0f) }
+
+    val currentSpan by rememberUpdatedState(effectiveSpan)
+    val currentMaxCols by rememberUpdatedState(maxColumns)
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDragDelta by rememberUpdatedState(onDragDelta)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val currentOnSpanChange by rememberUpdatedState(onSpanChange)
+
+    val dragReorderModifier = if (isEditMode) {
+        Modifier.pointerInput(spec.id, isEditMode) {
+            detectDragGestures(
+                onDragStart = { currentOnDragStart() },
+                onDragEnd = { currentOnDragEnd() },
+                onDragCancel = { currentOnDragEnd() },
+                onDrag = { change, dragAmount ->
+                    change.consume()
+                    currentOnDragDelta(dragAmount)
+                }
+            )
+        }
+    } else {
+        Modifier
+    }
+
     NextCard(
         cornerRadius = 20.dp,
-        border = if (isEditMode) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.75f))
-        } else {
-            cardBorder
+        border = when {
+            isDragging -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            isEditMode -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.72f))
+            else -> cardBorder
         },
         modifier = modifier
+            .onGloballyPositioned { coords ->
+                cardWidthPx = coords.size.width.toFloat()
+                if (!isDragging) {
+                    onBoundsChanged(coords.boundsInRoot())
+                }
+            }
+            .graphicsLayer {
+                translationX = dragOffset.x
+                translationY = dragOffset.y
+                scaleX = scale
+                scaleY = scale
+                alpha = if (isDragging) 0.92f else 1f
+            }
+            .animateContentSize()
             .clip(RoundedCornerShape(20.dp))
-            .clickable(enabled = !isEditMode, onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongPress
+            )
+            .then(dragReorderModifier)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = if (isCompactCell) 12.dp else 16.dp,
+                        end = if (isEditMode && maxColumns > 1) 24.dp else if (isCompactCell) 12.dp else 16.dp,
+                        top = if (isCompactCell) 14.dp else 16.dp,
+                        bottom = if (isCompactCell) 14.dp else 16.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = spec.icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(26.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = spec.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(if (isCompactCell) 23.dp else 26.dp)
+                    )
 
-                if (isEditMode) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = onMovePrev,
-                            enabled = canMovePrev,
-                            modifier = Modifier.size(26.dp)
+                    if (isEditMode) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = "Move Left/Up",
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = onMoveNext,
-                            enabled = canMoveNext,
-                            modifier = Modifier.size(26.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Move Right/Down",
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = onRemove,
-                            modifier = Modifier.size(26.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "Remove Card",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            if (maxColumns > 1) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                                ) {
+                                    Text(
+                                        text = "${effectiveSpan}x",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+
+                            IconButton(
+                                onClick = onRemove,
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Remove Card",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
                 }
+
+                Text(
+                    text = spec.title,
+                    style = if (isCompactCell) {
+                        MaterialTheme.typography.titleSmall
+                    } else {
+                        MaterialTheme.typography.titleMedium
+                    },
+                    fontWeight = FontWeight.Bold,
+                    color = contentTint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (!isCompactCell) {
+                    Text(
+                        text = spec.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = subTint,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
-            Text(
-                text = spec.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = contentTint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = spec.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = subTint,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            // Right-edge Drag & Tap Resize Handle (shown in edit mode when columns > 1)
+            if (isEditMode && maxColumns > 1) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(22.dp)
+                        .height(54.dp)
+                        .clickable {
+                            val nextSpan = if (currentSpan >= currentMaxCols) 1 else currentSpan + 1
+                            currentOnSpanChange(nextSpan)
+                        }
+                        .pointerInput(spec.id, maxColumns) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { resizeDragAccumulator = 0f },
+                                onDragEnd = { resizeDragAccumulator = 0f },
+                                onDragCancel = { resizeDragAccumulator = 0f },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    resizeDragAccumulator += dragAmount
+                                    val singleColWidthPx = if (cardWidthPx > 0f && currentSpan > 0) {
+                                        (cardWidthPx / currentSpan.toFloat()).coerceAtLeast(48f)
+                                    } else {
+                                        96f
+                                    }
+                                    val thresholdPx = singleColWidthPx * 0.55f
+                                    if (resizeDragAccumulator >= thresholdPx && currentSpan < currentMaxCols) {
+                                        resizeDragAccumulator = 0f
+                                        currentOnSpanChange(currentSpan + 1)
+                                    } else if (resizeDragAccumulator <= -thresholdPx && currentSpan > 1) {
+                                        resizeDragAccumulator = 0f
+                                        currentOnSpanChange(currentSpan - 1)
+                                    }
+                                }
+                            )
+                        }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .fillMaxHeight(0.55f)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.85f))
+                    )
+                }
+            }
         }
     }
 }
