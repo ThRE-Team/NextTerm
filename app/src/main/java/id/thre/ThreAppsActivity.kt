@@ -20,12 +20,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -42,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
@@ -51,14 +53,15 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.DiscFull
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.FormatAlignCenter
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Keyboard
@@ -66,6 +69,7 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
@@ -73,7 +77,10 @@ import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -103,9 +110,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -555,6 +564,7 @@ private fun MainLauncherHomeScreen(
     onNavigate: (LauncherRoute) -> Unit
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val activity = remember(context) { context.findHostActivity() }
     val versionTag = remember(context) { resolveLauncherVersionTag(context) }
 
@@ -568,6 +578,9 @@ private fun MainLauncherHomeScreen(
     var themeCardExpanded by remember { mutableStateOf(prefs.getBoolean("fe_menu_theme_expanded", true)) }
     var gridColumns by remember {
         mutableIntStateOf(prefs.getInt("fe_menu_grid_columns", 2).coerceIn(2, 3))
+    }
+    var centerAlignCards by remember {
+        mutableStateOf(prefs.getBoolean("fe_menu_center_align", false))
     }
 
     val defaultModuleIds = remember { ALL_LAUNCHER_MODULES.map { it.id } }
@@ -602,6 +615,7 @@ private fun MainLauncherHomeScreen(
                 "enable_amoled" -> amoledEnabled = sp.getBoolean("enable_amoled", false)
                 "fe_menu_theme_expanded" -> themeCardExpanded = sp.getBoolean("fe_menu_theme_expanded", true)
                 "fe_menu_grid_columns" -> gridColumns = sp.getInt("fe_menu_grid_columns", 2).coerceIn(2, 3)
+                "fe_menu_center_align" -> centerAlignCards = sp.getBoolean("fe_menu_center_align", false)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -656,89 +670,146 @@ private fun MainLauncherHomeScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Control bar when Edit Layout Mode is active
+                // Icon-only Edit Layout control bar (triggered via long-press on any card)
                 AnimatedVisibility(visible = isEditMode) {
                     NextCard(
                         cornerRadius = 16.dp,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            // 1. Toggle 2 Kolom / 3 Kolom
+                            IconButton(
+                                onClick = {
+                                    val nextCols = if (gridColumns == 2) 3 else 2
+                                    gridColumns = nextCols
+                                    prefs.edit { putInt("fe_menu_grid_columns", nextCols) }
+                                },
+                                modifier = Modifier.size(40.dp)
                             ) {
-                                Text(
-                                    text = "Edit Layout",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                Icon(
+                                    imageVector = if (gridColumns == 3) Icons.Filled.GridView else Icons.Filled.ViewAgenda,
+                                    contentDescription = if (gridColumns == 3) "3 Columns" else "2 Columns",
+                                    tint = if (gridColumns == 3) MaterialTheme.colorScheme.primary else contentTint,
+                                    modifier = Modifier.size(20.dp)
                                 )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // Toggle 2 Kolom / 3 Kolom
-                                    OutlinedButton(
-                                        onClick = {
-                                            val nextCols = if (gridColumns == 2) 3 else 2
-                                            gridColumns = nextCols
-                                            prefs.edit { putInt("fe_menu_grid_columns", nextCols) }
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.GridView,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = "$gridColumns Col",
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
+                            }
 
-                                    if (hiddenModules.isNotEmpty()) {
-                                        OutlinedButton(
-                                            onClick = { showAddModuleDialog = true },
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                            shape = RoundedCornerShape(10.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Add,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                            Spacer(Modifier.width(3.dp))
-                                            Text(
-                                                text = "Add (${hiddenModules.size})",
-                                                style = MaterialTheme.typography.labelMedium
-                                            )
+                            // 2. Toggle Center Alignment (berlaku pada mode 2 kolom)
+                            IconButton(
+                                onClick = {
+                                    val nextCenter = !centerAlignCards
+                                    centerAlignCards = nextCenter
+                                    prefs.edit { putBoolean("fe_menu_center_align", nextCenter) }
+                                },
+                                enabled = gridColumns == 2,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                val isCenterActive = gridColumns >= 3 || centerAlignCards
+                                Icon(
+                                    imageVector = if (isCenterActive) {
+                                        Icons.Filled.FormatAlignCenter
+                                    } else {
+                                        Icons.AutoMirrored.Filled.FormatAlignLeft
+                                    },
+                                    contentDescription = "Toggle Center Alignment",
+                                    tint = when {
+                                        gridColumns >= 3 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                                        centerAlignCards -> MaterialTheme.colorScheme.primary
+                                        else -> contentTint
+                                    },
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            // 3. Add Module Card (dengan badge angka jika ada modul tersembunyi)
+                            IconButton(
+                                onClick = { showAddModuleDialog = true },
+                                enabled = hiddenModules.isNotEmpty(),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                BadgedBox(
+                                    badge = {
+                                        if (hiddenModules.isNotEmpty()) {
+                                            Badge(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                            ) {
+                                                Text(
+                                                    text = hiddenModules.size.toString(),
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
                                         }
                                     }
-
-                                    TextButton(
-                                        onClick = {
-                                            saveModuleOrder(defaultModuleIds)
-                                            gridColumns = 2
-                                            prefs.edit { putInt("fe_menu_grid_columns", 2) }
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = "Reset",
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Add,
+                                        contentDescription = "Add Module",
+                                        tint = if (hiddenModules.isNotEmpty()) contentTint else subTint.copy(alpha = 0.4f),
+                                        modifier = Modifier.size(21.dp)
+                                    )
                                 }
+                            }
+
+                            // 4. Clear All Cards (Hapus Semua)
+                            IconButton(
+                                onClick = {
+                                    saveModuleOrder(emptyList())
+                                },
+                                enabled = visibleModules.isNotEmpty(),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.DeleteSweep,
+                                    contentDescription = "Clear All Cards",
+                                    tint = if (visibleModules.isNotEmpty()) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        subTint.copy(alpha = 0.4f)
+                                    },
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            // 5. Reset Default Layout
+                            IconButton(
+                                onClick = {
+                                    saveModuleOrder(defaultModuleIds)
+                                    gridColumns = 2
+                                    centerAlignCards = false
+                                    prefs.edit {
+                                        putInt("fe_menu_grid_columns", 2)
+                                        putBoolean("fe_menu_center_align", false)
+                                    }
+                                },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.RestartAlt,
+                                    contentDescription = "Reset Layout",
+                                    tint = contentTint,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            // 6. Done Editing
+                            IconButton(
+                                onClick = { isEditMode = false },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = "Done Editing",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(21.dp)
+                                )
                             }
                         }
                     }
@@ -765,17 +836,31 @@ private fun MainLauncherHomeScreen(
                                 color = contentTint
                             )
                             Text(
-                                text = "Tap Add Module to restore cards to your home screen.",
+                                text = "Tap + to add module cards back to your home screen.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = subTint
+                                color = subTint,
+                                textAlign = TextAlign.Center
                             )
-                            OutlinedButton(
-                                onClick = { showAddModuleDialog = true },
-                                shape = RoundedCornerShape(12.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Add Module")
+                                OutlinedButton(
+                                    onClick = { showAddModuleDialog = true },
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Add")
+                                }
+                                TextButton(
+                                    onClick = {
+                                        saveModuleOrder(defaultModuleIds)
+                                        isEditMode = false
+                                    }
+                                ) {
+                                    Text("Restore All")
+                                }
                             }
                         }
                     }
@@ -794,6 +879,7 @@ private fun MainLauncherHomeScreen(
                                 EditableLauncherModuleCard(
                                     spec = spec,
                                     gridColumns = gridColumns,
+                                    isCentered = centerAlignCards,
                                     isEditMode = isEditMode,
                                     canMovePrev = prevSpec != null,
                                     canMoveNext = nextSpec != null,
@@ -802,6 +888,12 @@ private fun MainLauncherHomeScreen(
                                     subTint = subTint,
                                     onClick = {
                                         if (!isEditMode) onNavigate(spec.route)
+                                    },
+                                    onLongClick = {
+                                        if (!isEditMode) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            isEditMode = true
+                                        }
                                     },
                                     onMovePrev = {
                                         if (prevSpec != null) {
@@ -838,7 +930,7 @@ private fun MainLauncherHomeScreen(
                     }
                 }
 
-                // EnjoyTheme customization card with Edit Layout, AMOLED & collapse toggle (Opsi C)
+                // EnjoyTheme customization card (clean header without edit button)
                 NextCard(
                     cornerRadius = 20.dp,
                     border = cardBorder,
@@ -883,23 +975,6 @@ private fun MainLauncherHomeScreen(
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                // Tombol Edit Layout dipindahkan ke sini (Opsi C)
-                                IconButton(
-                                    onClick = { isEditMode = !isEditMode },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isEditMode) Icons.Filled.Check else Icons.Filled.Edit,
-                                        contentDescription = if (isEditMode) "Done Editing" else "Edit Layout",
-                                        tint = if (isEditMode) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            subTint
-                                        },
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-
                                 IconButton(
                                     onClick = {
                                         val nextState = !amoledEnabled
@@ -1056,10 +1131,12 @@ private fun MainLauncherHomeScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EditableLauncherModuleCard(
     spec: LauncherModuleSpec,
     gridColumns: Int,
+    isCentered: Boolean,
     isEditMode: Boolean,
     canMovePrev: Boolean,
     canMoveNext: Boolean,
@@ -1067,6 +1144,7 @@ private fun EditableLauncherModuleCard(
     contentTint: Color,
     subTint: Color,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onMovePrev: () -> Unit,
     onMoveNext: () -> Unit,
     onRemove: () -> Unit,
@@ -1083,7 +1161,11 @@ private fun EditableLauncherModuleCard(
         },
         modifier = modifier
             .clip(RoundedCornerShape(if (isCompactThreeCol) 16.dp else 20.dp))
-            .clickable(enabled = !isEditMode, onClick = onClick)
+            .combinedClickable(
+                enabled = !isEditMode,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
     ) {
         if (isCompactThreeCol) {
             // Mode 3 Kolom: Ikon & Title saja (centered & compact)
@@ -1154,24 +1236,33 @@ private fun EditableLauncherModuleCard(
                 )
             }
         } else {
-            // Mode 2 Kolom: Tampilan lengkap (Ikon, Title & Subtitle)
+            // Mode 2 Kolom: Mendukung perataan Kiri (default) atau Tengah (isCentered)
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalAlignment = if (isCentered) Alignment.CenterHorizontally else Alignment.Start,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = spec.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(26.dp)
-                    )
+                if (isEditMode) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (isCentered) {
+                            Arrangement.Center
+                        } else {
+                            Arrangement.SpaceBetween
+                        },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!isCentered) {
+                            Icon(
+                                imageVector = spec.icon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
 
-                    if (isEditMode) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
                                 onClick = onMovePrev,
@@ -1208,6 +1299,22 @@ private fun EditableLauncherModuleCard(
                             }
                         }
                     }
+
+                    if (isCentered) {
+                        Icon(
+                            imageVector = spec.icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                } else {
+                    Icon(
+                        imageVector = spec.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp)
+                    )
                 }
 
                 Text(
@@ -1215,6 +1322,7 @@ private fun EditableLauncherModuleCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = contentTint,
+                    textAlign = if (isCentered) TextAlign.Center else TextAlign.Start,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1222,6 +1330,7 @@ private fun EditableLauncherModuleCard(
                     text = spec.subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = subTint,
+                    textAlign = if (isCentered) TextAlign.Center else TextAlign.Start,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
