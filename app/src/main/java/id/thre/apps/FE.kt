@@ -105,6 +105,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import java.util.Locale
 
 private const val ASSET_BIN_DIR = "bin"
@@ -113,8 +114,8 @@ private const val TARGET_ADB_BIN_DIR = "/data/adb/ksu/bin"
 private enum class FEFilterTab(val label: String) {
     ALL("All"),
     BUNDLED("Bundled"),
-    EXPORTED("Exported"),
-    IMPORTED("Imported")
+    EXPORTED("Installed"),
+    IMPORTED("External")
 }
 
 private enum class FEEntryStatus {
@@ -411,7 +412,7 @@ fun FEScreen(
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { if (!isBusy) deleteTarget = null },
-            title = { Text("Delete Exported File") },
+            title = { Text("Delete Installed File") },
             text = {
                 Text(
                     text = if (target.isBundled) {
@@ -457,11 +458,11 @@ fun FEScreen(
 
     val exportedItems = remember(items) { items.filter { it.isBundled && it.isExported } }
 
-    // Delete All Exported confirmation dialog (bundled assets inside APK remain untouched)
+    // Delete All Installed confirmation dialog (bundled assets inside APK remain untouched)
     if (showDeleteAllExportedDialog && exportedItems.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { if (!isBusy) showDeleteAllExportedDialog = false },
-            title = { Text("Delete All Exported (${exportedItems.size})") },
+            title = { Text("Delete All Installed (${exportedItems.size})") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -524,7 +525,7 @@ fun FEScreen(
                         }
                     }
                 ) {
-                    Text("Delete All Exported", color = MaterialTheme.colorScheme.error)
+                    Text("Delete All Installed", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -621,7 +622,7 @@ fun FEScreen(
         when (selectedFilter) {
             FEFilterTab.ALL -> items
             FEFilterTab.BUNDLED -> items.filter { it.isBundled }
-            FEFilterTab.EXPORTED -> items.filter { it.isExported }
+            FEFilterTab.EXPORTED -> items.filter { it.isBundled && it.isExported }
             FEFilterTab.IMPORTED -> items.filter { it.isImportedOnly }
         }
     }
@@ -718,7 +719,7 @@ fun FEScreen(
                                         color = contentTint
                                     )
                                     Text(
-                                        text = "Bundled ($bundledCount) • Exported ($exportedCount)",
+                                        text = "Bundled ($bundledCount) • Installed ($exportedCount)",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = subTint
                                     )
@@ -761,7 +762,7 @@ fun FEScreen(
                                             Toast.makeText(
                                                 context,
                                                 if (exported > 0) {
-                                                    "Exported $exported file(s) to $TARGET_ADB_BIN_DIR"
+                                                    "Installed $exported file(s) to $TARGET_ADB_BIN_DIR"
                                                 } else {
                                                     "Export failed or no bundled files found"
                                                 },
@@ -782,7 +783,7 @@ fun FEScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = if (pendingExportCount > 0) {
-                                            "Export All ($pendingExportCount)"
+                                            "Install All ($pendingExportCount)"
                                         } else {
                                             "Sync All"
                                         },
@@ -836,7 +837,7 @@ fun FEScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Delete All Exported ($exportedCount)",
+                                    text = "Delete All Installed ($exportedCount)",
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -941,7 +942,7 @@ fun FEScreen(
                                     isBusy = false
                                     Toast.makeText(
                                         context,
-                                        if (ok) "Exported ${entry.name}" else "Failed to export ${entry.name}",
+                                        if (ok) "Installed ${entry.name}" else "Failed to export ${entry.name}",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     refreshItems()
@@ -992,8 +993,8 @@ private fun FEBinaryEntryCard(
     val (statusLabel, statusColor) = when (entry.status) {
         FEEntryStatus.SYNCED -> "Active" to ThreAccentMint
         FEEntryStatus.UPDATE_AVAILABLE -> "Update Available" to ThreAccentOrange
-        FEEntryStatus.NOT_EXPORTED -> "Not Exported" to subTint
-        FEEntryStatus.EXTERNAL -> "Imported" to ThreAccentBlue
+        FEEntryStatus.NOT_EXPORTED -> "Not Installed" to subTint
+        FEEntryStatus.EXTERNAL -> "External" to ThreAccentBlue
     }
 
     val sizeInfo = buildString {
@@ -1479,11 +1480,15 @@ private fun executeTargetBinary(fileName: String): FEExecutionResult {
         val proc = ProcessBuilder("su", "-c", cmd)
             .redirectErrorStream(true)
             .start()
+        val finished = proc.waitFor(15, TimeUnit.SECONDS)
+        if (!finished) {
+            proc.destroyForcibly()
+            return FEExecutionResult(safeName, -1, "Execution timed out (15s)")
+        }
         val output = proc.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        val exitCode = proc.waitFor()
         FEExecutionResult(
             fileName = safeName,
-            exitCode = exitCode,
+            exitCode = proc.exitValue(),
             output = output.trimEnd()
         )
     } catch (e: Exception) {
