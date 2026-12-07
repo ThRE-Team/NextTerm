@@ -29,11 +29,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,7 +58,6 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
-import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.DiscFull
@@ -68,8 +65,6 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.FormatAlignCenter
-import androidx.compose.material.icons.filled.FormatAlignLeft
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Memory
@@ -132,7 +127,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -169,7 +163,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val MIN_GRID_COLUMNS = 1
-private const val MAX_GRID_COLUMNS = 3
+private const val MAX_GRID_COLUMNS = 5
 private const val DEFAULT_GRID_COLUMNS = 2
 
 private enum class LauncherRoute {
@@ -193,12 +187,6 @@ private enum class LauncherRoute {
     IDENTITY,
     SOC,
     WEAVE
-}
-
-private enum class LauncherLayoutPreset(val label: String) {
-    CLASSIC("Classic"),
-    BENTO("Bento"),
-    COMPACT("Compact")
 }
 
 private data class LauncherModuleSpec(
@@ -247,8 +235,6 @@ private val ALL_LAUNCHER_MODULES = listOf(
     LauncherModuleSpec("SOC", "S-OC", "Kernel power level", Icons.Filled.Speed, LauncherRoute.SOC, requiresLimitless = true)
 )
 
-private val BENTO_FEATURED_IDS = setOf("TERMINAL", "BACKUP", "EDITOR", "FILE_MANAGER", "CPU", "BATTERY")
-
 private fun loadSavedPlacements(
     prefs: SharedPreferences,
     defaultPlacements: List<LauncherModulePlacement>
@@ -268,6 +254,7 @@ private fun loadSavedPlacements(
         }
     }
 
+    // Legacy migration from older fe_menu_active_modules preference
     val legacySaved = prefs.getString("fe_menu_active_modules", null)
     if (legacySaved != null) {
         if (legacySaved.isBlank()) return emptyList()
@@ -286,34 +273,6 @@ private fun loadSavedPlacements(
 
 private fun serializePlacements(placements: List<LauncherModulePlacement>): String =
     placements.joinToString(",") { "${it.id}:${it.columnSpan}" }
-
-private fun buildPresetPlacements(
-    currentOrderIds: List<String>,
-    preset: LauncherLayoutPreset
-): Pair<Int, List<LauncherModulePlacement>> {
-    val orderedIds = currentOrderIds.distinct().filter { id ->
-        ALL_LAUNCHER_MODULES.any { it.id == id }
-    }.ifEmpty {
-        ALL_LAUNCHER_MODULES.map { it.id }
-    }
-
-    return when (preset) {
-        LauncherLayoutPreset.CLASSIC -> {
-            2 to orderedIds.map { id -> LauncherModulePlacement(id = id, columnSpan = 1) }
-        }
-
-        LauncherLayoutPreset.BENTO -> {
-            3 to orderedIds.map { id ->
-                val span = if (id in BENTO_FEATURED_IDS) 2 else 1
-                LauncherModulePlacement(id = id, columnSpan = span)
-            }
-        }
-
-        LauncherLayoutPreset.COMPACT -> {
-            3 to orderedIds.map { id -> LauncherModulePlacement(id = id, columnSpan = 1) }
-        }
-    }
-}
 
 private fun packModulesIntoRows(
     cells: List<ResolvedModuleCell>,
@@ -722,7 +681,6 @@ private fun MainLauncherHomeScreen(
     val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
     var themeCardExpanded by remember { mutableStateOf(prefs.getBoolean("fe_menu_theme_expanded", true)) }
-    var centerCardContent by remember { mutableStateOf(prefs.getBoolean("fe_menu_card_center", false)) }
     var gridColumns by remember {
         mutableIntStateOf(
             prefs.getInt("fe_menu_grid_columns", DEFAULT_GRID_COLUMNS)
@@ -740,15 +698,15 @@ private fun MainLauncherHomeScreen(
     var isEditMode by remember { mutableStateOf(false) }
     var showAddModuleDialog by remember { mutableStateOf(false) }
 
-    // Free-form launcher drag-and-drop state using root pointer coordinates
+    // Drag & Drop reordering state
     var draggingModuleId by remember { mutableStateOf<String?>(null) }
-    var dragOriginRoot by remember { mutableStateOf(Offset.Zero) }
-    var dragCurrentRoot by remember { mutableStateOf(Offset.Zero) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
     val cardBoundsMap = remember { mutableStateMapOf<String, Rect>() }
 
     BackHandler(enabled = isEditMode) {
         isEditMode = false
         draggingModuleId = null
+        dragOffset = Offset.Zero
     }
 
     fun savePlacements(newList: List<LauncherModulePlacement>) {
@@ -766,25 +724,6 @@ private fun MainLauncherHomeScreen(
         }
     }
 
-    fun updateCenterAlignment(centered: Boolean) {
-        centerCardContent = centered
-        prefs.edit {
-            putBoolean("fe_menu_card_center", centered)
-        }
-    }
-
-    fun applyPreset(preset: LauncherLayoutPreset) {
-        val currentIds = modulePlacements.map { it.id }
-        val (presetCols, presetPlacements) = buildPresetPlacements(currentIds, preset)
-        gridColumns = presetCols
-        modulePlacements = presetPlacements
-        prefs.edit {
-            putInt("fe_menu_grid_columns", presetCols)
-            putString("fe_menu_module_placements", serializePlacements(presetPlacements))
-        }
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-    }
-
     fun updateCardSpan(moduleId: String, newSpan: Int) {
         val clampedSpan = newSpan.coerceIn(1, gridColumns)
         val updated = modulePlacements.map { item ->
@@ -798,7 +737,6 @@ private fun MainLauncherHomeScreen(
             when (key) {
                 "enable_amoled" -> amoledEnabled = sp.getBoolean("enable_amoled", false)
                 "fe_menu_theme_expanded" -> themeCardExpanded = sp.getBoolean("fe_menu_theme_expanded", true)
-                "fe_menu_card_center" -> centerCardContent = sp.getBoolean("fe_menu_card_center", false)
                 "fe_menu_grid_columns" -> gridColumns = sp.getInt("fe_menu_grid_columns", DEFAULT_GRID_COLUMNS)
                     .coerceIn(MIN_GRID_COLUMNS, MAX_GRID_COLUMNS)
             }
@@ -883,7 +821,7 @@ private fun MainLauncherHomeScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Drag freely • Slide right edge to resize",
+                                    text = "Drag cards • Drag right edge to resize",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -933,6 +871,7 @@ private fun MainLauncherHomeScreen(
                                         onClick = {
                                             isEditMode = false
                                             draggingModuleId = null
+                                            dragOffset = Offset.Zero
                                         },
                                         shape = CircleShape,
                                         color = MaterialTheme.colorScheme.primary,
@@ -958,7 +897,7 @@ private fun MainLauncherHomeScreen(
                                 }
                             }
 
-                            // Column Count Selector (Min 1, Max 3)
+                            // Row/Column Count Selector (Min 1, Max 5)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -998,47 +937,11 @@ private fun MainLauncherHomeScreen(
                                     )
                                 }
                             }
-
-                            // Quick Layout Presets inside Edit Bar
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Dashboard,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Preset:",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = contentTint
-                                )
-                                LauncherLayoutPreset.entries.forEach { preset ->
-                                    FilterChip(
-                                        selected = false,
-                                        onClick = { applyPreset(preset) },
-                                        label = {
-                                            Text(
-                                                text = preset.label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                        },
-                                        modifier = Modifier.height(28.dp)
-                                    )
-                                }
-                            }
                         }
                     }
                 }
 
-                // Dynamic Bento Grid (1..3 Columns with equal row height & free-form drag)
+                // Dynamic Bento Grid (1..5 Columns with Drag & Drop + Resize)
                 if (packedRows.isEmpty()) {
                     NextCard(
                         cornerRadius = 20.dp,
@@ -1079,29 +982,22 @@ private fun MainLauncherHomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(IntrinsicSize.Max)
                                 .zIndex(if (rowHasDraggingItem) 10f else 0f),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             row.cells.forEach { cell ->
                                 val spec = cell.spec
                                 val isDragging = draggingModuleId == spec.id
-                                val isCompactCell = gridColumns == 3 && cell.effectiveSpan == 1
-                                val visualTranslation = if (isDragging) {
-                                    dragCurrentRoot - dragOriginRoot
-                                } else {
-                                    Offset.Zero
-                                }
+                                val isCompactCell = gridColumns >= 3 && cell.effectiveSpan == 1
 
                                 BentoLauncherModuleCard(
                                     spec = spec,
                                     effectiveSpan = cell.effectiveSpan,
                                     maxColumns = gridColumns,
                                     isCompactCell = isCompactCell,
-                                    centerContent = centerCardContent,
                                     isEditMode = isEditMode,
                                     isDragging = isDragging,
-                                    dragTranslation = visualTranslation,
+                                    dragOffset = if (isDragging) dragOffset else Offset.Zero,
                                     cardBorder = cardBorder,
                                     contentTint = contentTint,
                                     subTint = subTint,
@@ -1119,16 +1015,18 @@ private fun MainLauncherHomeScreen(
                                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                         }
                                     },
-                                    onDragStart = { startRootPos ->
+                                    onDragStart = {
                                         draggingModuleId = spec.id
-                                        dragOriginRoot = startRootPos
-                                        dragCurrentRoot = startRootPos
+                                        dragOffset = Offset.Zero
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     },
-                                    onDragMove = { currentRootPos ->
-                                        dragCurrentRoot = currentRootPos
+                                    onDragDelta = { delta ->
+                                        dragOffset += delta
+                                        val sourceBounds = cardBoundsMap[spec.id] ?: return@BentoLauncherModuleCard
+                                        val draggedCenter = sourceBounds.center + dragOffset
+
                                         val targetEntry = cardBoundsMap.entries.firstOrNull { (targetId, targetRect) ->
-                                            targetId != spec.id && targetRect.contains(currentRootPos)
+                                            targetId != spec.id && targetRect.contains(draggedCenter)
                                         }
 
                                         if (targetEntry != null) {
@@ -1138,14 +1036,14 @@ private fun MainLauncherHomeScreen(
                                                 val mutable = modulePlacements.toMutableList()
                                                 Collections.swap(mutable, fromIdx, toIdx)
                                                 savePlacements(mutable)
+                                                dragOffset = Offset.Zero
                                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
                                         }
                                     },
                                     onDragEnd = {
                                         draggingModuleId = null
-                                        dragOriginRoot = Offset.Zero
-                                        dragCurrentRoot = Offset.Zero
+                                        dragOffset = Offset.Zero
                                     },
                                     onSpanChange = { newSpan ->
                                         if (newSpan != cell.effectiveSpan) {
@@ -1160,24 +1058,19 @@ private fun MainLauncherHomeScreen(
                                     },
                                     modifier = Modifier
                                         .weight(cell.effectiveSpan.toFloat())
-                                        .fillMaxHeight()
                                         .zIndex(if (isDragging) 20f else 1f)
                                 )
                             }
 
                             // Keep trailing slots empty when the next card does not fit in this row
                             if (row.remainingSpan > 0) {
-                                Spacer(
-                                    modifier = Modifier
-                                        .weight(row.remainingSpan.toFloat())
-                                        .fillMaxHeight()
-                                )
+                                Spacer(modifier = Modifier.weight(row.remainingSpan.toFloat()))
                             }
                         }
                     }
                 }
 
-                // EnjoyTheme customization card with AMOLED, Grid Columns, Alignment, Presets & collapse toggle
+                // EnjoyTheme customization card with AMOLED, Grid Columns & collapse toggle
                 NextCard(
                     cornerRadius = 20.dp,
                     border = cardBorder,
@@ -1270,7 +1163,7 @@ private fun MainLauncherHomeScreen(
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                                 )
 
-                                // Grid Columns setting (Min 1, Max 3)
+                                // Quick Grid Columns setting inside Theme & Appearance
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1294,7 +1187,7 @@ private fun MainLauncherHomeScreen(
                                         )
                                     }
 
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         (MIN_GRID_COLUMNS..MAX_GRID_COLUMNS).forEach { colCount ->
                                             FilterChip(
                                                 selected = gridColumns == colCount,
@@ -1304,103 +1197,6 @@ private fun MainLauncherHomeScreen(
                                                         text = "$colCount",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         fontWeight = FontWeight.Bold
-                                                    )
-                                                },
-                                                modifier = Modifier.height(30.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // Card Content Alignment (Left vs Center)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (centerCardContent) {
-                                                Icons.Filled.FormatAlignCenter
-                                            } else {
-                                                Icons.Filled.FormatAlignLeft
-                                            },
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                        Text(
-                                            text = "Card Alignment",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = contentTint
-                                        )
-                                    }
-
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        FilterChip(
-                                            selected = !centerCardContent,
-                                            onClick = { updateCenterAlignment(false) },
-                                            label = {
-                                                Text(
-                                                    text = "Left",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            },
-                                            modifier = Modifier.height(30.dp)
-                                        )
-                                        FilterChip(
-                                            selected = centerCardContent,
-                                            onClick = { updateCenterAlignment(true) },
-                                            label = {
-                                                Text(
-                                                    text = "Center",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            },
-                                            modifier = Modifier.height(30.dp)
-                                        )
-                                    }
-                                }
-
-                                // Layout Presets
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Dashboard,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                        Text(
-                                            text = "Layout Presets",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = contentTint
-                                        )
-                                    }
-
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.horizontalScroll(rememberScrollState())
-                                    ) {
-                                        LauncherLayoutPreset.entries.forEach { preset ->
-                                            FilterChip(
-                                                selected = false,
-                                                onClick = { applyPreset(preset) },
-                                                label = {
-                                                    Text(
-                                                        text = preset.label,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.SemiBold
                                                     )
                                                 },
                                                 modifier = Modifier.height(30.dp)
@@ -1534,56 +1330,45 @@ private fun BentoLauncherModuleCard(
     effectiveSpan: Int,
     maxColumns: Int,
     isCompactCell: Boolean,
-    centerContent: Boolean,
     isEditMode: Boolean,
     isDragging: Boolean,
-    dragTranslation: Offset,
+    dragOffset: Offset,
     cardBorder: BorderStroke?,
     contentTint: Color,
     subTint: Color,
     onBoundsChanged: (Rect) -> Unit,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
-    onDragStart: (Offset) -> Unit,
-    onDragMove: (Offset) -> Unit,
+    onDragStart: () -> Unit,
+    onDragDelta: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onSpanChange: (Int) -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scale by animateFloatAsState(
-        targetValue = if (isDragging) 1.06f else 1f,
+        targetValue = if (isDragging) 1.05f else 1f,
         label = "cardDragScale"
     )
-    var cardBounds by remember { mutableStateOf(Rect.Zero) }
-    var pointerRootPos by remember { mutableStateOf(Offset.Zero) }
+    var cardWidthPx by remember { mutableFloatStateOf(0f) }
     var resizeDragAccumulator by remember { mutableFloatStateOf(0f) }
 
     val currentSpan by rememberUpdatedState(effectiveSpan)
     val currentMaxCols by rememberUpdatedState(maxColumns)
     val currentOnDragStart by rememberUpdatedState(onDragStart)
-    val currentOnDragMove by rememberUpdatedState(onDragMove)
+    val currentOnDragDelta by rememberUpdatedState(onDragDelta)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnSpanChange by rememberUpdatedState(onSpanChange)
 
     val dragReorderModifier = if (isEditMode) {
         Modifier.pointerInput(spec.id, isEditMode) {
             detectDragGestures(
-                onDragStart = { localOffset ->
-                    val startRoot = cardBounds.topLeft + localOffset
-                    pointerRootPos = startRoot
-                    currentOnDragStart(startRoot)
-                },
-                onDragEnd = {
-                    currentOnDragEnd()
-                },
-                onDragCancel = {
-                    currentOnDragEnd()
-                },
+                onDragStart = { currentOnDragStart() },
+                onDragEnd = { currentOnDragEnd() },
+                onDragCancel = { currentOnDragEnd() },
                 onDrag = { change, dragAmount ->
                     change.consume()
-                    pointerRootPos += dragAmount
-                    currentOnDragMove(pointerRootPos)
+                    currentOnDragDelta(dragAmount)
                 }
             )
         }
@@ -1600,18 +1385,17 @@ private fun BentoLauncherModuleCard(
         },
         modifier = modifier
             .onGloballyPositioned { coords ->
-                val bounds = coords.boundsInRoot()
-                cardBounds = bounds
+                cardWidthPx = coords.size.width.toFloat()
                 if (!isDragging) {
-                    onBoundsChanged(bounds)
+                    onBoundsChanged(coords.boundsInRoot())
                 }
             }
             .graphicsLayer {
-                translationX = dragTranslation.x
-                translationY = dragTranslation.y
+                translationX = dragOffset.x
+                translationY = dragOffset.y
                 scaleX = scale
                 scaleY = scale
-                alpha = if (isDragging) 0.94f else 1f
+                alpha = if (isDragging) 0.92f else 1f
             }
             .animateContentSize()
             .clip(RoundedCornerShape(20.dp))
@@ -1621,46 +1405,63 @@ private fun BentoLauncherModuleCard(
             )
             .then(dragReorderModifier)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (isEditMode) {
-                IconButton(
-                    onClick = onRemove,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 4.dp, end = 4.dp)
-                        .size(24.dp)
-                        .zIndex(2f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Remove Card",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-            }
-
+        Box(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(
                         start = if (isCompactCell) 12.dp else 16.dp,
                         end = if (isEditMode && maxColumns > 1) 24.dp else if (isCompactCell) 12.dp else 16.dp,
                         top = if (isCompactCell) 14.dp else 16.dp,
                         bottom = if (isCompactCell) 14.dp else 16.dp
                     ),
-                horizontalAlignment = if (centerContent) Alignment.CenterHorizontally else Alignment.Start,
-                verticalArrangement = if (centerContent) Arrangement.Center else Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = spec.icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(if (isCompactCell) 23.dp else 26.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = spec.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(if (isCompactCell) 23.dp else 26.dp)
+                    )
 
-                if (centerContent) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    if (isEditMode) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            if (maxColumns > 1) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                                ) {
+                                    Text(
+                                        text = "${effectiveSpan}x",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+
+                            IconButton(
+                                onClick = onRemove,
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Remove Card",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 Text(
@@ -1672,20 +1473,15 @@ private fun BentoLauncherModuleCard(
                     },
                     fontWeight = FontWeight.Bold,
                     color = contentTint,
-                    textAlign = if (centerContent) TextAlign.Center else TextAlign.Start,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
 
                 if (!isCompactCell) {
-                    if (centerContent) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                    }
                     Text(
                         text = spec.subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = subTint,
-                        textAlign = if (centerContent) TextAlign.Center else TextAlign.Start,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1712,8 +1508,8 @@ private fun BentoLauncherModuleCard(
                                 onHorizontalDrag = { change, dragAmount ->
                                     change.consume()
                                     resizeDragAccumulator += dragAmount
-                                    val singleColWidthPx = if (cardBounds.width > 0f && currentSpan > 0) {
-                                        (cardBounds.width / currentSpan.toFloat()).coerceAtLeast(48f)
+                                    val singleColWidthPx = if (cardWidthPx > 0f && currentSpan > 0) {
+                                        (cardWidthPx / currentSpan.toFloat()).coerceAtLeast(48f)
                                     } else {
                                         96f
                                     }
