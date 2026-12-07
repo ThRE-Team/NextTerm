@@ -14,29 +14,6 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name="id.thre.FileManagerActivity"
-            android:exported="false"
-            android:icon="@mipmap/ic_fm_launcher"
-            android:label="File Manager"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name="id.thre.BackupActivity"
-            android:icon="@mipmap/ic_backup_launcher"
-            android:label="Back-UP"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name="id.thre.LimitlessActivity"
-            android:icon="@mipmap/ic_limitless_launcher"
-            android:label="Limitless Addon"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
             android:name="id.thre.kieboard.Kieboard"
             android:icon="@mipmap/ic_kieboard_launcher"
             android:label="Kieboard Settings"
