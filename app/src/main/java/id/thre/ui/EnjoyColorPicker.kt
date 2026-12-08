@@ -1,8 +1,8 @@
 /*
- * Kieboard - Interactive HSV & Hex Color Picker for ThRE Ecosystem
+ * EnjoyUI - Interactive HSV & Hex Color Picker for ThRE Ecosystem
  * Copyright (C) 2026 ThRE Team
  */
-package id.thre.kieboard
+package id.thre.ui
 
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.BorderStroke
@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,10 +64,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import id.thre.ui.rememberNextBorder
 import kotlin.math.roundToInt
 
-fun formatKieboardHexColor(color: Int): String {
+fun formatEnjoyHexColor(color: Int): String {
     return if (AndroidColor.alpha(color) == 255) {
         String.format("#%06X", 0xFFFFFF and color)
     } else {
@@ -77,7 +75,7 @@ fun formatKieboardHexColor(color: Int): String {
 }
 
 @Composable
-fun KieboardColorPickerField(
+fun EnjoyColorPickerField(
     title: String,
     currentColor: Int,
     fallbackPreviewColor: Int,
@@ -94,11 +92,11 @@ fun KieboardColorPickerField(
     val displayColor = if (currentColor != 0) currentColor else fallbackPreviewColor
 
     var hexText by remember(currentColor, isDefaultMode) {
-        mutableStateOf(if (isDefaultMode) "" else formatKieboardHexColor(currentColor))
+        mutableStateOf(if (isDefaultMode) "" else formatEnjoyHexColor(currentColor))
     }
 
     if (showPickerDialog) {
-        KieboardColorPickerDialog(
+        EnjoyColorPickerDialog(
             title = title,
             initialColor = displayColor,
             presets = presets,
@@ -127,7 +125,7 @@ fun KieboardColorPickerField(
                 text = if (isDefaultMode) {
                     "Current mode: $defaultModeLabel"
                 } else {
-                    "Current mode: Custom (${formatKieboardHexColor(displayColor)})"
+                    "Current mode: Custom (${formatEnjoyHexColor(displayColor)})"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = secondaryTint,
@@ -206,7 +204,7 @@ fun KieboardColorPickerField(
                 },
                 singleLine = true,
                 label = { Text("Hex Color (empty = Default)") },
-                placeholder = { Text(formatKieboardHexColor(fallbackPreviewColor)) },
+                placeholder = { Text(formatEnjoyHexColor(fallbackPreviewColor)) },
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -262,7 +260,7 @@ fun KieboardColorPickerField(
 }
 
 @Composable
-fun KieboardColorPickerDialog(
+fun EnjoyColorPickerDialog(
     title: String,
     initialColor: Int,
     presets: List<Int>,
@@ -277,7 +275,7 @@ fun KieboardColorPickerDialog(
     var sat by remember { mutableFloatStateOf(initialHsv[1]) }
     var value by remember { mutableFloatStateOf(initialHsv[2]) }
     var selectedColor by remember { mutableStateOf(initialColor) }
-    var hexInput by remember { mutableStateOf(formatKieboardHexColor(initialColor)) }
+    var hexInput by remember { mutableStateOf(formatEnjoyHexColor(initialColor)) }
 
     val cardBorder = rememberNextBorder()
 
@@ -290,7 +288,7 @@ fun KieboardColorPickerDialog(
         value = clampedV
         val argb = AndroidColor.HSVToColor(floatArrayOf(clampedH, clampedS, clampedV))
         selectedColor = argb
-        hexInput = formatKieboardHexColor(argb)
+        hexInput = formatEnjoyHexColor(argb)
     }
 
     Dialog(
@@ -353,7 +351,7 @@ fun KieboardColorPickerDialog(
                 }
 
                 // 2D Saturation & Brightness Touch Canvas
-                KieboardSaturationValueCanvas(
+                EnjoySaturationValueCanvas(
                     hue = hue,
                     saturation = sat,
                     brightness = value,
@@ -363,7 +361,7 @@ fun KieboardColorPickerDialog(
                 )
 
                 // Spectrum Hue Bar
-                KieboardHueBar(
+                EnjoyHueBar(
                     hue = hue,
                     onHueChanged = { nextH ->
                         updateFromHsv(nextH, sat, value)
@@ -401,7 +399,7 @@ fun KieboardColorPickerDialog(
                                     sat = hsv[1]
                                     value = hsv[2]
                                     selectedColor = presetArgb
-                                    hexInput = formatKieboardHexColor(presetArgb)
+                                    hexInput = formatEnjoyHexColor(presetArgb)
                                 }
                         )
                     }
@@ -554,7 +552,7 @@ private fun PickerHsvSliderRow(
 }
 
 @Composable
-private fun KieboardSaturationValueCanvas(
+private fun EnjoySaturationValueCanvas(
     hue: Float,
     saturation: Float,
     brightness: Float,
@@ -621,7 +619,7 @@ private fun KieboardSaturationValueCanvas(
 }
 
 @Composable
-private fun KieboardHueBar(
+private fun EnjoyHueBar(
     hue: Float,
     onHueChanged: (Float) -> Unit
 ) {

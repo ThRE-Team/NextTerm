@@ -91,6 +91,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import id.thre.ui.EnjoyTheme
+import id.thre.ui.EnjoyColorPickerField 
+import id.thre.ui.formatEnjoyHexColor
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
 import id.thre.ui.NextSimpleTopBar
@@ -541,7 +543,7 @@ fun KieboardScreen(
                                 )
                                 Text(
                                     text = if (isBgGradient && customBgColor1 != 0 && customBgColor2 != 0) {
-                                        "${formatKieboardHexColor(customBgColor1)} -> ${formatKieboardHexColor(customBgColor2)}"
+                                        "${formatEnjoyHexColor(customBgColor1)} -> ${formatEnjoyHexColor(customBgColor2)}"
                                     } else {
                                         "Blend top and bottom colors smoothly"
                                     },
@@ -598,7 +600,7 @@ fun KieboardScreen(
                             MaterialTheme.colorScheme.background.toArgb()
                         }
 
-                        KieboardColorPickerField(
+                        EnjoyColorPickerField(
                             title = when {
                                 isSlot2 -> "Background Color 2 (Bottom)"
                                 isBgGradient -> "Background Color 1 (Top)"
@@ -650,7 +652,7 @@ fun KieboardScreen(
                     border = cardBorder,
                     titleColor = primaryTint
                 ) {
-                    KieboardColorPickerField(
+                    EnjoyColorPickerField(
                         title = "Keycap Font Color",
                         currentColor = customFontColor,
                         fallbackPreviewColor = primaryTint.toArgb(),
