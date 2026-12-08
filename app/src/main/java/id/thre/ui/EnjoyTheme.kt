@@ -11,6 +11,7 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.WindowManager
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -59,12 +61,237 @@ data class NextVisualConfig(
     val isNextLayout: Boolean = false,
     val backgroundMode: String = "default",
     val borderStyle: String = "default",
+    val borderWidthDp: Float = 1.0f,
     val wallpaperVersion: Long = 0L,
     val wallpaperOpacity: Float = 0.60f,
     val surfaceOpacity: Float = 0.75f,
     val hasCustomBg: Boolean = false,
-    val isAmoled: Boolean = false
+    val isAmoled: Boolean = false,
+    // Background solid & 4-direction gradient
+    val bgColorSolid: Int = 0,
+    val isBgGradient: Boolean = false,
+    val bgGradTop: Boolean = true,
+    val bgGradBottom: Boolean = true,
+    val bgGradLeft: Boolean = false,
+    val bgGradRight: Boolean = false,
+    val bgColorTop: Int = 0,
+    val bgColorBottom: Int = 0,
+    val bgColorLeft: Int = 0,
+    val bgColorRight: Int = 0,
+    // Border solid & 4-direction gradient
+    val borderColorSolid: Int = 0,
+    val isBorderGradient: Boolean = false,
+    val borderGradTop: Boolean = true,
+    val borderGradBottom: Boolean = true,
+    val borderGradLeft: Boolean = false,
+    val borderGradRight: Boolean = false,
+    val borderColorTop: Int = 0,
+    val borderColorBottom: Int = 0,
+    val borderColorLeft: Int = 0,
+    val borderColorRight: Int = 0
 )
+
+/**
+ * Membangun [Brush.linearGradient] berdasarkan 4 switch arah:
+ * index 0 = Top, 1 = Bottom, 2 = Left, 3 = Right.
+ */
+fun buildEnjoyDirectionalBrush(
+    topEnabled: Boolean,
+    bottomEnabled: Boolean,
+    leftEnabled: Boolean,
+    rightEnabled: Boolean,
+    colorTop: Color,
+    colorBottom: Color,
+    colorLeft: Color,
+    colorRight: Color
+): Brush {
+    val activeEntries = buildList {
+        if (topEnabled) add(0 to colorTop)
+        if (bottomEnabled) add(1 to colorBottom)
+        if (leftEnabled) add(2 to colorLeft)
+        if (rightEnabled) add(3 to colorRight)
+    }
+
+    if (activeEntries.isEmpty()) {
+        return Brush.verticalGradient(listOf(colorTop, colorBottom))
+    }
+    if (activeEntries.size == 1) {
+        val c = activeEntries[0].second
+        return Brush.verticalGradient(listOf(c, c))
+    }
+
+    if (activeEntries.size == 2) {
+        val (firstIdx, firstColor) = activeEntries[0]
+        val (secondIdx, secondColor) = activeEntries[1]
+        val pair = setOf(firstIdx, secondIdx)
+
+        return when (pair) {
+            // Top + Bottom -> Vertikal
+            setOf(0, 1) -> Brush.linearGradient(
+                colors = listOf(colorTop, colorBottom),
+                start = Offset(0f, 0f),
+                end = Offset(0f, Float.POSITIVE_INFINITY)
+            )
+            // Left + Right -> Horizontal
+            setOf(2, 3) -> Brush.linearGradient(
+                colors = listOf(colorLeft, colorRight),
+                start = Offset(0f, 0f),
+                end = Offset(Float.POSITIVE_INFINITY, 0f)
+            )
+            // Top + Right -> Diagonal kiri-atas ke kanan-bawah
+            setOf(0, 3) -> Brush.linearGradient(
+                colors = listOf(colorTop, colorRight),
+                start = Offset(0f, 0f),
+                end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+            )
+            // Top + Left -> Diagonal kanan-atas ke kiri-bawah
+            setOf(0, 2) -> Brush.linearGradient(
+                colors = listOf(colorTop, colorLeft),
+                start = Offset(Float.POSITIVE_INFINITY, 0f),
+                end = Offset(0f, Float.POSITIVE_INFINITY)
+            )
+            // Bottom + Right -> Diagonal kiri-bawah ke kanan-atas
+            setOf(1, 3) -> Brush.linearGradient(
+                colors = listOf(colorBottom, colorRight),
+                start = Offset(0f, Float.POSITIVE_INFINITY),
+                end = Offset(Float.POSITIVE_INFINITY, 0f)
+            )
+            // Bottom + Left -> Diagonal kanan-bawah ke kiri-atas
+            setOf(1, 2) -> Brush.linearGradient(
+                colors = listOf(colorBottom, colorLeft),
+                start = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+                end = Offset(0f, 0f)
+            )
+            else -> Brush.linearGradient(listOf(firstColor, secondColor))
+        }
+    }
+
+    // Jika 3 atau 4 switch aktif, urutkan searah jarum jam: Top -> Right -> Bottom -> Left
+    val clockwiseColors = buildList {
+        if (topEnabled) add(colorTop)
+        if (rightEnabled) add(colorRight)
+        if (bottomEnabled) add(colorBottom)
+        if (leftEnabled) add(colorLeft)
+    }
+    return Brush.linearGradient(
+        colors = clockwiseColors,
+        start = Offset(0f, 0f),
+        end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+    )
+}
+
+private fun isDarkColorPalette(colors: List<Int>): Boolean {
+    if (colors.isEmpty()) return true
+    val avgLuminance = colors.map { AndroidColor.luminance(it) }.average()
+    return avgLuminance < 0.55
+}
+
+@Composable
+fun rememberNextVisualConfig(): NextVisualConfig {
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    }
+    val isDark = isSystemInDarkTheme()
+
+    fun readConfig(): NextVisualConfig {
+        val homeStyle = prefs.getString("home_style", "next_manager") ?: "next_manager"
+        val isNext = homeStyle == "next_manager"
+        val bgMode = prefs.getString("background_mode", "default") ?: "default"
+        val bStyle = prefs.getString("border_style", "default") ?: "default"
+        val bWidth = prefs.getFloat("border_width", 1.0f).coerceIn(0.5f, 3.0f)
+        val wVer = prefs.getLong("wallpaper_version", 0L)
+        val wOpacity = prefs.getFloat("wallpaper_opacity", 0.60f).coerceIn(0f, 1f)
+        val sOpacity = prefs.getFloat("card_opacity", 0.75f).coerceIn(0f, 1f)
+        val amoled = isDark && prefs.getBoolean("enable_amoled", false)
+
+        val bgSolid = prefs.getInt("bg_color_solid", 0)
+        val bgGrad = prefs.getBoolean("bg_gradient", false)
+        val gTop = prefs.getBoolean("bg_grad_top", true)
+        val gBottom = prefs.getBoolean("bg_grad_bottom", true)
+        val gLeft = prefs.getBoolean("bg_grad_left", false)
+        val gRight = prefs.getBoolean("bg_grad_right", false)
+        val cTop = prefs.getInt("bg_color_top", 0)
+        val cBottom = prefs.getInt("bg_color_bottom", 0)
+        val cLeft = prefs.getInt("bg_color_left", 0)
+        val cRight = prefs.getInt("bg_color_right", 0)
+
+        val bSolid = prefs.getInt("border_color_solid", 0)
+        val bGrad = prefs.getBoolean("border_gradient", false)
+        val bgTop = prefs.getBoolean("border_grad_top", true)
+        val bgBottom = prefs.getBoolean("border_grad_bottom", true)
+        val bgLeft = prefs.getBoolean("border_grad_left", false)
+        val bgRight = prefs.getBoolean("border_grad_right", false)
+        val bcTop = prefs.getInt("border_color_top", 0)
+        val bcBottom = prefs.getInt("border_color_bottom", 0)
+        val bcLeft = prefs.getInt("border_color_left", 0)
+        val bcRight = prefs.getInt("border_color_right", 0)
+
+        val hasCustomImage = bgMode == "image" && File(context.filesDir, "custom_wallpaper").exists()
+        val hasCustomColorBg = if (bgMode == "color") {
+            val activeColors = if (bgGrad) {
+                buildList {
+                    if (gTop && cTop != 0) add(cTop)
+                    if (gBottom && cBottom != 0) add(cBottom)
+                    if (gLeft && cLeft != 0) add(cLeft)
+                    if (gRight && cRight != 0) add(cRight)
+                }
+            } else {
+                if (bgSolid != 0) listOf(bgSolid) else emptyList()
+            }
+            // Gunakan teks putih/transparan ketika warna latar gelap atau default
+            activeColors.isEmpty() || isDarkColorPalette(activeColors)
+        } else {
+            false
+        }
+
+        val hasBg = isNext && (bgMode == "wallpaper" || hasCustomImage || hasCustomColorBg)
+
+        return NextVisualConfig(
+            isNextLayout = isNext,
+            backgroundMode = bgMode,
+            borderStyle = bStyle,
+            borderWidthDp = bWidth,
+            wallpaperVersion = wVer,
+            wallpaperOpacity = wOpacity,
+            surfaceOpacity = sOpacity,
+            hasCustomBg = hasBg,
+            isAmoled = amoled,
+            bgColorSolid = bgSolid,
+            isBgGradient = bgGrad,
+            bgGradTop = gTop,
+            bgGradBottom = gBottom,
+            bgGradLeft = gLeft,
+            bgGradRight = gRight,
+            bgColorTop = cTop,
+            bgColorBottom = cBottom,
+            bgColorLeft = cLeft,
+            bgColorRight = cRight,
+            borderColorSolid = bSolid,
+            isBorderGradient = bGrad,
+            borderGradTop = bgTop,
+            borderGradBottom = bgBottom,
+            borderGradLeft = bgLeft,
+            borderGradRight = bgRight,
+            borderColorTop = bcTop,
+            borderColorBottom = bcBottom,
+            borderColorLeft = bcLeft,
+            borderColorRight = bcRight
+        )
+    }
+
+    var config by remember(isDark) { mutableStateOf(readConfig()) }
+
+    DisposableEffect(prefs, isDark) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            config = readConfig()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    return config
+}
 
 @Composable
 fun EnjoyTheme(
@@ -73,8 +300,12 @@ fun EnjoyTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-    var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
+    val prefs = remember(context) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    }
+    var amoledEnabled by remember {
+        mutableStateOf(prefs.getBoolean("enable_amoled", false))
+    }
 
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
@@ -147,152 +378,6 @@ fun EnjoyTheme(
     )
 }
 
-private tailrec fun Context.findHostActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findHostActivity()
-    else -> null
-}
-
-@Composable
-fun rememberNextVisualConfig(): NextVisualConfig {
-    val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-
-    var homeStyle by remember { mutableStateOf(prefs.getString("home_style", "next_manager") ?: "next_manager") }
-    var bgMode by remember { mutableStateOf(prefs.getString("background_mode", "default") ?: "default") }
-    var borderStyle by remember { mutableStateOf(prefs.getString("border_style", "default") ?: "default") }
-    var wallpaperVersion by remember { mutableLongStateOf(prefs.getLong("wallpaper_version", 0L)) }
-    var wallpaperOpacity by remember { mutableFloatStateOf(prefs.getFloat("wallpaper_opacity", 0.60f)) }
-    var surfaceOpacity by remember { mutableFloatStateOf(prefs.getFloat("card_opacity", 0.75f)) }
-    var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
-
-    DisposableEffect(prefs) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-            when (key) {
-                "home_style" -> homeStyle = sp.getString("home_style", "next_manager") ?: "next_manager"
-                "background_mode" -> bgMode = sp.getString("background_mode", "default") ?: "default"
-                "border_style" -> borderStyle = sp.getString("border_style", "default") ?: "default"
-                "wallpaper_version" -> wallpaperVersion = sp.getLong("wallpaper_version", 0L)
-                "wallpaper_opacity" -> wallpaperOpacity = sp.getFloat("wallpaper_opacity", 0.60f)
-                "card_opacity" -> surfaceOpacity = sp.getFloat("card_opacity", 0.75f)
-                "enable_amoled" -> amoledEnabled = sp.getBoolean("enable_amoled", false)
-            }
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-
-    val isNext = homeStyle == "next_manager"
-    val hasCustomBg = isNext && when (bgMode) {
-        "wallpaper" -> true
-        "image" -> File(context.filesDir, "custom_wallpaper").exists()
-        else -> false
-    }
-
-    return NextVisualConfig(
-        isNextLayout = isNext,
-        backgroundMode = if (isNext) bgMode else "default",
-        borderStyle = borderStyle,
-        wallpaperVersion = wallpaperVersion,
-        wallpaperOpacity = wallpaperOpacity.coerceIn(0f, 1f),
-        surfaceOpacity = if (hasCustomBg) surfaceOpacity.coerceIn(0f, 1f) else 1f,
-        hasCustomBg = hasCustomBg,
-        isAmoled = isSystemInDarkTheme() && amoledEnabled
-    )
-}
-
-@Composable
-fun NextBackgroundBox(
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.(NextVisualConfig) -> Unit
-) {
-    val context = LocalContext.current
-    val config = rememberNextVisualConfig()
-    val activity = remember(context) { context.findHostActivity() }
-
-    SideEffect {
-        val window = activity?.window ?: return@SideEffect
-        if (config.hasCustomBg && config.backgroundMode == "wallpaper") {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-        }
-    }
-
-    Box(modifier = modifier.fillMaxSize()) {
-        if (config.hasCustomBg) {
-            val bitmap = remember(config.backgroundMode, config.wallpaperVersion) {
-                when (config.backgroundMode) {
-                    "image" -> loadNextSampledWallpaper(File(context.filesDir, "custom_wallpaper"))
-                    "wallpaper" -> loadSystemWallpaperBitmap(context)
-                    else -> null
-                }
-            }
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            val scrimBase = when {
-                config.isAmoled -> Color.Black
-                isSystemInDarkTheme() -> Color(0xFF0B1218)
-                else -> Color.White
-            }
-            val dimAlpha = 1f - config.wallpaperOpacity
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(scrimBase.copy(alpha = dimAlpha))
-            )
-        }
-
-        content(config)
-    }
-}
-
-private fun loadNextSampledWallpaper(file: File, maxDim: Int = 2048): ImageBitmap? {
-    if (!file.exists()) return null
-    return try {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, bounds)
-        var sampleSize = 1
-        while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
-            sampleSize *= 2
-        }
-        val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
-    } catch (_: Exception) {
-        null
-    }
-}
-
-private fun loadSystemWallpaperBitmap(context: Context, maxDim: Int = 2048): ImageBitmap? {
-    return try {
-        val wm = WallpaperManager.getInstance(context)
-        val drawable = wm.drawable ?: return null
-        val origW = drawable.intrinsicWidth.takeIf { it > 0 } ?: 1080
-        val origH = drawable.intrinsicHeight.takeIf { it > 0 } ?: 2400
-        var scale = 1
-        while (origW / scale > maxDim || origH / scale > maxDim) {
-            scale *= 2
-        }
-        val w = (origW / scale).coerceAtLeast(1)
-        val h = (origH / scale).coerceAtLeast(1)
-        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        drawable.setBounds(0, 0, w, h)
-        drawable.draw(canvas)
-        bmp.asImageBitmap()
-    } catch (_: Exception) {
-        null
-    }
-}
-
 @Composable
 fun isNextHomeStyle(): Boolean {
     return rememberNextVisualConfig().isNextLayout
@@ -305,7 +390,7 @@ fun rememberNextBorder(): BorderStroke? {
 
     val isDynamicMonet = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val resolvedMode = when (config.borderStyle) {
-        "accent", "gradient", "disable" -> config.borderStyle
+        "accent", "gradient", "color", "disable" -> config.borderStyle
         else -> when {
             config.hasCustomBg -> "gradient"
             config.isAmoled || isDynamicMonet -> "accent"
@@ -313,7 +398,11 @@ fun rememberNextBorder(): BorderStroke? {
         }
     }
 
+    if (resolvedMode == "disable") return null
+
+    val strokeWidth = config.borderWidthDp.dp
     val primaryColor = MaterialTheme.colorScheme.primary
+
     return when (resolvedMode) {
         "gradient" -> {
             val brush = remember(primaryColor) {
@@ -325,12 +414,199 @@ fun rememberNextBorder(): BorderStroke? {
                     )
                 )
             }
-            remember(brush) { BorderStroke(1.dp, brush) }
+            remember(brush, strokeWidth) { BorderStroke(strokeWidth, brush) }
+        }
+        "color" -> {
+            if (config.isBorderGradient) {
+                val cTop = if (config.borderColorTop != 0) Color(config.borderColorTop) else ThreAccentMint
+                val cBottom = if (config.borderColorBottom != 0) Color(config.borderColorBottom) else NextGeminiPurple
+                val cLeft = if (config.borderColorLeft != 0) Color(config.borderColorLeft) else ThreAccentBlue
+                val cRight = if (config.borderColorRight != 0) Color(config.borderColorRight) else NextGeminiPink
+
+                val brush = remember(
+                    config.borderGradTop,
+                    config.borderGradBottom,
+                    config.borderGradLeft,
+                    config.borderGradRight,
+                    cTop,
+                    cBottom,
+                    cLeft,
+                    cRight
+                ) {
+                    buildEnjoyDirectionalBrush(
+                        topEnabled = config.borderGradTop,
+                        bottomEnabled = config.borderGradBottom,
+                        leftEnabled = config.borderGradLeft,
+                        rightEnabled = config.borderGradRight,
+                        colorTop = cTop,
+                        colorBottom = cBottom,
+                        colorLeft = cLeft,
+                        colorRight = cRight
+                    )
+                }
+                remember(brush, strokeWidth) { BorderStroke(strokeWidth, brush) }
+            } else {
+                val solidColor = if (config.borderColorSolid != 0) {
+                    Color(config.borderColorSolid)
+                } else {
+                    primaryColor.copy(alpha = 0.75f)
+                }
+                remember(solidColor, strokeWidth) { BorderStroke(strokeWidth, solidColor) }
+            }
         }
         "accent" -> {
-            remember(primaryColor) { BorderStroke(1.dp, primaryColor.copy(alpha = 0.75f)) }
+            remember(primaryColor, strokeWidth) {
+                BorderStroke(strokeWidth, primaryColor.copy(alpha = 0.75f))
+            }
         }
         else -> null
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+@Composable
+fun NextBackgroundBox(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.(NextVisualConfig) -> Unit
+) {
+    val context = LocalContext.current
+    val config = rememberNextVisualConfig()
+
+    // Sinkronkan window wallpaper flag saat mode wallpaper aktif
+    DisposableEffect(context, config.isNextLayout, config.backgroundMode) {
+        val activity = context.findActivity()
+        val window = activity?.window
+        if (window != null) {
+            if (config.isNextLayout && config.backgroundMode == "wallpaper") {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+                window.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            }
+        }
+        onDispose { }
+    }
+
+    val customImageBitmap: ImageBitmap? = remember(config.backgroundMode, config.wallpaperVersion) {
+        if (config.backgroundMode == "image") {
+            val file = File(context.filesDir, "custom_wallpaper")
+            if (file.exists()) {
+                runCatching {
+                    BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+                }.getOrNull()
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+    }
+
+    val systemWallpaperBitmap: ImageBitmap? = remember(config.backgroundMode) {
+        if (config.backgroundMode == "wallpaper") {
+            runCatching {
+                val wm = WallpaperManager.getInstance(context)
+                val drawable = wm.drawable
+                if (drawable != null) {
+                    val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: 1080
+                    val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: 2400
+                    val bmp = android.graphics.Bitmap.createBitmap(
+                        w.coerceAtMost(1440),
+                        h.coerceAtMost(3200),
+                        android.graphics.Bitmap.Config.ARGB_8888
+                    )
+                    val canvas = Canvas(bmp)
+                    drawable.setBounds(0, 0, canvas.width, canvas.height)
+                    drawable.draw(canvas)
+                    bmp.asImageBitmap()
+                } else {
+                    null
+                }
+            }.getOrNull()
+        } else {
+            null
+        }
+    }
+
+    val colorBgModifier = if (config.isNextLayout && config.backgroundMode == "color") {
+        if (config.isBgGradient) {
+            val cTop = if (config.bgColorTop != 0) Color(config.bgColorTop) else Color(0xFF0F2027)
+            val cBottom = if (config.bgColorBottom != 0) Color(config.bgColorBottom) else Color(0xFF2C5364)
+            val cLeft = if (config.bgColorLeft != 0) Color(config.bgColorLeft) else Color(0xFF1A1A2E)
+            val cRight = if (config.bgColorRight != 0) Color(config.bgColorRight) else Color(0xFF1B4332)
+
+            val brush = remember(
+                config.bgGradTop,
+                config.bgGradBottom,
+                config.bgGradLeft,
+                config.bgGradRight,
+                cTop,
+                cBottom,
+                cLeft,
+                cRight
+            ) {
+                buildEnjoyDirectionalBrush(
+                    topEnabled = config.bgGradTop,
+                    bottomEnabled = config.bgGradBottom,
+                    leftEnabled = config.bgGradLeft,
+                    rightEnabled = config.bgGradRight,
+                    colorTop = cTop,
+                    colorBottom = cBottom,
+                    colorLeft = cLeft,
+                    colorRight = cRight
+                )
+            }
+            Modifier.background(brush)
+        } else {
+            val solidColor = if (config.bgColorSolid != 0) {
+                Color(config.bgColorSolid)
+            } else {
+                MaterialTheme.colorScheme.background
+            }
+            Modifier.background(solidColor)
+        }
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .then(colorBgModifier)
+    ) {
+        if (config.isNextLayout) {
+            when (config.backgroundMode) {
+                "image" -> {
+                    if (customImageBitmap != null) {
+                        Image(
+                            bitmap = customImageBitmap,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alpha = config.wallpaperOpacity,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+                "wallpaper" -> {
+                    if (systemWallpaperBitmap != null) {
+                        Image(
+                            bitmap = systemWallpaperBitmap,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alpha = config.wallpaperOpacity,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        }
+
+        content(config)
     }
 }
 
@@ -339,266 +615,235 @@ fun NextCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 20.dp,
     border: BorderStroke? = rememberNextBorder(),
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    contentColor: Color = if (rememberNextVisualConfig().hasCustomBg) Color.White else contentColorFor(containerColor),
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val config = rememberNextVisualConfig()
-    val effectiveColor = if (config.hasCustomBg) {
-        containerColor.copy(alpha = config.surfaceOpacity)
+    val shape = RoundedCornerShape(cornerRadius)
+    val containerColor = if (config.hasCustomBg) {
+        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity)
     } else {
-        containerColor
+        MaterialTheme.colorScheme.surfaceContainer
     }
-    Card(
-        shape = RoundedCornerShape(cornerRadius),
-        colors = CardDefaults.cardColors(
-            containerColor = effectiveColor,
-            contentColor = contentColor
-        ),
-        border = border,
-        modifier = modifier,
-        content = content
-    )
+
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = modifier,
+            shape = shape,
+            color = containerColor,
+            border = border
+        ) {
+            Column(content = content)
+        }
+    } else {
+        Surface(
+            modifier = modifier,
+            shape = shape,
+            color = containerColor,
+            border = border
+        ) {
+            Column(content = content)
+        }
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NextSimpleTopBar(
     title: String,
     subtitle: String? = null,
     pillBorder: BorderStroke? = rememberNextBorder(),
     onBack: (() -> Unit)? = null,
-    actions: (@Composable RowScope.() -> Unit)? = null,
-    scrollBehavior: TopAppBarScrollBehavior? = null
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
     val config = rememberNextVisualConfig()
-    val pillColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity)
-    val pillContentColor = if (config.hasCustomBg) Color.White else contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
+    val contentTint = if (config.hasCustomBg) {
+        Color.White
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val subTint = if (config.hasCustomBg) {
+        Color.White.copy(alpha = 0.78f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val pillColor = if (config.hasCustomBg) {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = config.surfaceOpacity)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
 
-    TopAppBar(
-        title = {
-            Column {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = CircleShape,
+        color = pillColor,
+        border = pillBorder
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onBack != null) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = contentTint
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.width(12.dp))
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 6.dp)
+            ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = contentTint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (!subtitle.isNullOrEmpty()) {
+                if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = subTint,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-        },
-        navigationIcon = {
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions
+            )
+        }
+    }
+}
+
+@Composable
+fun NextSearchTopBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String = "Search...",
+    pillBorder: BorderStroke? = rememberNextBorder(),
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    val config = rememberNextVisualConfig()
+    val focusRequester = remember { FocusRequester() }
+    val contentTint = if (config.hasCustomBg) {
+        Color.White
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val subTint = if (config.hasCustomBg) {
+        Color.White.copy(alpha = 0.72f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val pillColor = if (config.hasCustomBg) {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = config.surfaceOpacity)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = CircleShape,
+        color = pillColor,
+        border = pillBorder
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (onBack != null) {
-                Surface(
-                    shape = CircleShape,
-                    color = pillColor,
-                    contentColor = pillContentColor,
-                    border = pillBorder,
-                    modifier = Modifier.padding(start = 8.dp, end = 4.dp)
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(38.dp)
                 ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = contentTint
+                    )
                 }
+            } else {
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = subTint,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
             }
-        },
-        actions = {
-            if (actions != null) {
-                Surface(
-                    shape = CircleShape,
-                    color = pillColor,
-                    contentColor = pillContentColor,
-                    border = pillBorder,
-                    modifier = Modifier.padding(end = 8.dp)
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = subTint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = contentTint),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                )
+            }
+
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(34.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                        content = actions
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Clear",
+                        tint = subTint,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = Color.Transparent
-        ),
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
-    )
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun NextSearchTopBar(
-    title: String,
-    searchText: String,
-    onSearchTextChange: (String) -> Unit,
-    onClearClick: () -> Unit,
-    pillBorder: BorderStroke? = rememberNextBorder(),
-    onBack: (() -> Unit)? = null,
-    actions: (@Composable RowScope.() -> Unit)? = null,
-    dropdownContent: (@Composable RowScope.() -> Unit)? = null,
-    scrollBehavior: TopAppBarScrollBehavior? = null
-) {
-    val config = rememberNextVisualConfig()
-    val pillColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity)
-    val pillContentColor = if (config.hasCustomBg) Color.White else contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
-    var isSearching by remember { mutableStateOf(searchText.isNotEmpty()) }
-    val focusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(isSearching) {
-        if (isSearching) {
-            runCatching { focusRequester.requestFocus() }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions
+            )
         }
     }
-
-    TopAppBar(
-        title = {
-            if (isSearching) {
-                Surface(
-                    shape = CircleShape,
-                    color = pillColor,
-                    contentColor = pillContentColor,
-                    border = pillBorder,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp)
-                        .padding(end = 8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 14.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = if (config.hasCustomBg) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        BasicTextField(
-                            value = searchText,
-                            onValueChange = onSearchTextChange,
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                color = if (config.hasCustomBg) Color.White else MaterialTheme.colorScheme.onSurface
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier
-                                .weight(1f)
-                                .focusRequester(focusRequester),
-                            decorationBox = { innerTextField ->
-                                if (searchText.isEmpty()) {
-                                    Text(
-                                        text = stringResource(android.R.string.search_go),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = if (config.hasCustomBg) Color.White.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                innerTextField()
-                            }
-                        )
-                        IconButton(
-                            onClick = {
-                                if (searchText.isNotEmpty()) {
-                                    onClearClick()
-                                } else {
-                                    isSearching = false
-                                }
-                            },
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-            } else {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        },
-        navigationIcon = {
-            if (onBack != null && !isSearching) {
-                Surface(
-                    shape = CircleShape,
-                    color = pillColor,
-                    contentColor = pillContentColor,
-                    border = pillBorder,
-                    modifier = Modifier.padding(start = 8.dp, end = 4.dp)
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-        },
-        actions = {
-            if (!isSearching) {
-                Surface(
-                    shape = CircleShape,
-                    color = pillColor,
-                    contentColor = pillContentColor,
-                    border = pillBorder,
-                    modifier = Modifier.padding(end = 8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 2.dp)
-                    ) {
-                        IconButton(
-                            onClick = { isSearching = true },
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        actions?.invoke(this)
-                        dropdownContent?.invoke(this)
-                    }
-                }
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = Color.Transparent
-        ),
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
-    )
 }
