@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.DiscFull
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -123,6 +124,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import id.thre.apps.AdbFastbootScreen
+import id.thre.apps.Aria2cScreen
 import id.thre.apps.BatteryTunerScreen
 import id.thre.apps.DevOptionsScreen
 import id.thre.apps.EditTextScreen
@@ -173,6 +175,7 @@ private enum class LauncherRoute {
     ADB_FASTBOOT,
     QDL_FLASH,
     PARTITIONS,
+    ARIA2C,
     IDENTITY,
     SOC,
     WEAVE
@@ -205,6 +208,7 @@ private val ALL_LAUNCHER_MODULES = listOf(
     LauncherModuleSpec("ADB_FASTBOOT", "ADB & Fastboot", "OTG & Wireless host tool", Icons.Filled.Usb, LauncherRoute.ADB_FASTBOOT),
     LauncherModuleSpec("QDL_FLASH", "QDL Flash", "Qualcomm EDL 9008 host", Icons.Filled.FlashOn, LauncherRoute.QDL_FLASH),
     LauncherModuleSpec("PARTITIONS", "Partitions", "Backup, flash & loop mount", Icons.Filled.DiscFull, LauncherRoute.PARTITIONS),
+    LauncherModuleSpec("ARIA2C", "Aria2c", "Multi-protocol downloader", Icons.Filled.Download, LauncherRoute.ARIA2C),
     LauncherModuleSpec("IDENTITY", "Identity", "Kernel uname spoofer", Icons.Filled.Badge, LauncherRoute.IDENTITY, requiresLimitless = true),
     LauncherModuleSpec("SOC", "S-OC", "Kernel power level", Icons.Filled.Speed, LauncherRoute.SOC, requiresLimitless = true)
 )
@@ -331,6 +335,12 @@ class Activity : ComponentActivity() {
 
                     LauncherRoute.PARTITIONS -> {
                         PartitionScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.ARIA2C -> {
+                        Aria2cScreen(
                             onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
