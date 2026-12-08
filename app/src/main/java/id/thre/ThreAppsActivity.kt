@@ -491,6 +491,7 @@ private fun MainLauncherTopBar(
                     }
 
                     var showRebootMenu by remember { mutableStateOf(false) }
+                    var pendingReboot by remember { mutableStateOf<Pair<String, String?>?>(null) }
                     Box {
                         IconButton(
                             onClick = { showRebootMenu = true },
@@ -541,22 +542,52 @@ private fun MainLauncherTopBar(
                                     },
                                     onClick = {
                                         showRebootMenu = false
-                                        scope.launch(Dispatchers.IO) {
-                                            val ok = executeRootReboot(reason)
-                                            if (!ok) {
-                                                launch(Dispatchers.Main) {
-                                                    Toast.makeText(
-                                                        context,
-                                                        "Root access required for $label",
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                }
-                                            }
-                                        }
+                                        pendingReboot = label to reason
                                     }
                                 )
                             }
                         }
+                    }
+
+                    pendingReboot?.let { (label, reason) ->
+                        AlertDialog(
+                            onDismissRequest = { pendingReboot = null },
+                            title = {
+                                Text(
+                                    text = "Confirm $label",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            text = {
+                                Text("Are you sure you want to proceed with $label?")
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        pendingReboot = null
+                                        scope.launch {
+                                            val ok = withContext(Dispatchers.IO) {
+                                                executeRootReboot(reason)
+                                            }
+                                            if (!ok) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "Root access required for $label",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text(label, color = MaterialTheme.colorScheme.error)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { pendingReboot = null }) {
+                                    Text("Cancel")
+                                }
+                            }
+                        )
                     }
 
                     IconButton(
