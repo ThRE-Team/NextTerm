@@ -64,18 +64,18 @@ jobs:
         id: meta
         run: |
           RAW_DESC=$(git describe --tags --long --always 2>/dev/null || true)
-          SHORT_COMMIT=$(git rev-parse --short HEAD)
+          SHORT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 
-          if [[ "$RAW_DESC" =~ ^(v?[0-9]+\.[0-9]+)\.[0-9]+-([0-9]+)-(g[0-9a-fA-F]+)$ ]]; then
-            SHORT_VER="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
-            APP_VERSION="${SHORT_VER}-${BASH_REMATCH[3]}"
-          elif [ -n "$RAW_DESC" ]; then
-            SHORT_VER="${RAW_DESC%%-g*}"
-            APP_VERSION="$RAW_DESC"
-          else
-            SHORT_VER="v1.0.0"
-            APP_VERSION="v1.0.0-g${SHORT_COMMIT}"
+          IFS='.-' read -r part1 _ _ part4 _ <<< "$RAW_DESC"
+          part1=${part1:-v2}
+
+          if [[ ! "$part4" =~ ^[0-9]+$ ]]; then
+            part4=$(git rev-list --count HEAD 2>/dev/null || true)
+            [[ "$part4" =~ ^[0-9]+$ ]] || part4=0
           fi
+
+          SHORT_VER="${part1}.$((part4 / 10)).$((part4 % 10))"
+          APP_VERSION="${SHORT_VER}-g${SHORT_COMMIT}"
 
           SAFE_SHORT_VER=$(echo "$SHORT_VER" | sed 's/[^a-zA-Z0-9._-]/-/g')
           SAFE_VERSION=$(echo "$APP_VERSION" | sed 's/[^a-zA-Z0-9._-]/-/g')

@@ -22,23 +22,26 @@ abstract class GitCommitCountValueSource : ValueSource<Int, ValueSourceParameter
 
 abstract class GitTagCommitValueSource : ValueSource<String, ValueSourceParameters.None> {
     override fun obtain(): String {
+        val script = """
+            IFS='.-' read -r part1 _ _ part4 _ <<< "$(git describe --tags --long 2>/dev/null)"
+
+            part1=${'$'}{part1:-v1}
+
+            if [[ ! "${'$'}part4" =~ ^[0-9]+$ ]]; then
+              part4=$(git rev-list --count HEAD 2>/dev/null)
+              [[ "${'$'}part4" =~ ^[0-9]+$ ]] || part4=0
+            fi
+
+            echo "${'$'}{part1}.$((part4 / 10)).$((part4 % 10))"
+        """.trimIndent()
+
         return runCatching {
-            val process = ProcessBuilder("git", "describe", "--tags", "--long", "--always")
+            val process = ProcessBuilder("bash", "-c", script)
                 .redirectErrorStream(true)
                 .start()
             val output = process.inputStream.bufferedReader().readText().trim()
             val exitCode = process.waitFor()
-            if (exitCode == 0 && output.isNotBlank()) {
-                val match = Regex("""^(v?\d+\.\d+)\.\d+-(\d+)-(g[0-9a-fA-F]+)$""").find(output)
-                if (match != null) {
-                    val (majorMinor, commitCount, hash) = match.destructured
-                    "$majorMinor.$commitCount-$hash"
-                } else {
-                    output
-                }
-            } else {
-                "v1.0.0-beta"
-            }
+            if (exitCode == 0 && output.isNotBlank()) output else "v1.0.0-beta"
         }.getOrDefault("v1.0.0-beta")
     }
 }
