@@ -579,31 +579,35 @@ fun NextBackgroundBox(
             .fillMaxSize()
             .then(colorBgModifier)
     ) {
-        if (config.isNextLayout) {
-            when (config.backgroundMode) {
-                "image" -> {
-                    if (customImageBitmap != null) {
-                        Image(
-                            bitmap = customImageBitmap,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            alpha = config.wallpaperOpacity,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-                "wallpaper" -> {
-                    if (systemWallpaperBitmap != null) {
-                        Image(
-                            bitmap = systemWallpaperBitmap,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            alpha = config.wallpaperOpacity,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
+        if (config.isNextLayout && (config.backgroundMode == "image" || config.backgroundMode == "wallpaper")) {
+            val activeBitmap = if (config.backgroundMode == "image") {
+                customImageBitmap
+            } else {
+                systemWallpaperBitmap
             }
+
+            if (activeBitmap != null) {
+                Image(
+                    bitmap = activeBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            // Lapisan scrim penutup agar Wallpaper Opacity 0%..100% meredupkan wallpaper dengan benar
+            // (termasuk saat FLAG_SHOW_WALLPAPER aktif di belakang window)
+            val scrimBase = when {
+                config.isAmoled -> Color.Black
+                isSystemInDarkTheme() -> Color(0xFF0B1218)
+                else -> MaterialTheme.colorScheme.background
+            }
+            val dimAlpha = (1f - config.wallpaperOpacity).coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(scrimBase.copy(alpha = dimAlpha))
+            )
         }
 
         content(config)
@@ -627,7 +631,12 @@ fun NextCard(
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
-    val resolvedContentColor = contentColor ?: contentColorFor(resolvedContainerColor)
+    // Pertahankan warna teks tetap putih saat custom background aktif
+    val resolvedContentColor = contentColor ?: if (config.hasCustomBg) {
+        Color.White
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
 
     if (onClick != null) {
         Surface(
