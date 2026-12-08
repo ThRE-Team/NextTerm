@@ -47,9 +47,9 @@ private const val ARIA2_KSU_BIN_DIR = "/data/adb/ksu/bin"
 private const val ARIA2_WORK_DIR = "/data/local/tmp/thre_aria2_work"
 
 private enum class Aria2InputMode(val label: String) {
-    URL("URL / Magnet"),
-    TORRENT("Torrent / Metalink"),
-    URI_LIST("URI List (-i)")
+    URL("URL"),
+    TORRENT("Torrent"),
+    URI_LIST("URI List")
 }
 
 private data class Aria2HostEnv(
@@ -112,15 +112,15 @@ fun Aria2cScreen(
             var env = withContext(Dispatchers.IO) { probeAria2HostEnvironment(context) }
 
             if (env.binPath == null && autoInstallIfMissing && env.hasBundledAssets) {
-                appendLog("[INIT] aria2c binary not found. Auto-installing from bundled assets...")
+                appendLog("[INIT] aria2c not found. Extracting to host_bin...")
                 val installed = withContext(Dispatchers.IO) {
                     prepareAria2Binaries(context, preferRootDir = env.hasRoot)
                 }
                 if (installed) {
-                    appendLog("[OK] aria2c binaries prepared successfully.")
+                    appendLog("[OK] aria2c prepared successfully.")
                     env = withContext(Dispatchers.IO) { probeAria2HostEnvironment(context) }
                 } else {
-                    appendLog("[ERR] Failed to extract bundled aria2c binaries.")
+                    appendLog("[ERR] Failed to extract aria2c binaries.")
                 }
             }
 
@@ -136,7 +136,6 @@ fun Aria2cScreen(
         syncEnvironment(autoInstallIfMissing = true)
     }
 
-    // Document Picker for .torrent, .meta4, .metalink, or .txt URI list
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -172,7 +171,7 @@ fun Aria2cScreen(
                     onBack = onBack,
                     actions = {
                         IconButton(
-                            onClick = { syncEnvironment(autoInstallIfMissing = false) },
+                            onClick = { syncEnvironment(autoInstallIfMissing = true) },
                             enabled = !isPreparingBin && !isDownloading,
                             modifier = Modifier.size(38.dp)
                         ) {
@@ -229,16 +228,6 @@ fun Aria2cScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    if (resolvedBinPath != null) {
-                                        Text(
-                                            text = resolvedBinPath!!,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = subTint,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
                                 }
 
                                 Surface(
@@ -252,8 +241,8 @@ fun Aria2cScreen(
                                     Text(
                                         text = when {
                                             isPreparingBin -> "Preparing..."
-                                            resolvedBinPath != null -> "Ready"
-                                            else -> "Missing"
+                                            resolvedBinPath != null -> "aria2c Ready"
+                                            else -> "aria2c Missing"
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
@@ -267,7 +256,6 @@ fun Aria2cScreen(
                                 }
                             }
 
-                            // Manual fallback button if binary is still missing (e.g. after manual clear)
                             if (resolvedBinPath == null && !isPreparingBin) {
                                 OutlinedButton(
                                     onClick = { syncEnvironment(autoInstallIfMissing = true) },
@@ -284,9 +272,9 @@ fun Aria2cScreen(
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = if (hasBundledAssets) {
-                                            "Prepare Aria2c Binary"
+                                            "Prepare aria2c"
                                         } else {
-                                            "No Bundled Assets (Import via FE Binary)"
+                                            "No Bundled Assets"
                                         },
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -758,26 +746,12 @@ private fun probeAria2HostEnvironment(context: Context): Aria2HostEnv {
     val hasBundled = bundledAriaFiles.isNotEmpty()
     val hasRoot = checkRootSu()
 
-    val ksuWrapper = "$ARIA2_KSU_BIN_DIR/aria2c"
-    val ksuRealBin = "$ARIA2_KSU_BIN_DIR/aria2c.bin"
     val localHostDir = File(context.filesDir, "host_bin")
     val localWrapper = File(localHostDir, "aria2c")
     val localRealBin = File(localHostDir, "aria2c.bin")
 
-    // 1. Check /data/adb/ksu/bin (requires both wrapper and aria2c.bin)
-    val ksuReady = hasRoot && runAria2RootBool("[ -x '$ksuWrapper' ] && [ -x '$ksuRealBin' ]")
-    if (ksuReady) {
-        val ver = runAria2RootOutput("PATH='$ARIA2_KSU_BIN_DIR':\"\$PATH\" '$ksuWrapper' --version 2>/dev/null | head -n 1").trim()
-        return Aria2HostEnv(
-            binPath = ksuWrapper,
-            versionLine = ver.ifEmpty { "aria2c ready (KSU/System bin)" },
-            hasBundledAssets = hasBundled,
-            hasRoot = true
-        )
-    }
-
-    // 2. Check internal filesDir/host_bin fallback (like AdbFastbootScreen)
-    if (localWrapper.exists() && localRealBin.exists()) {
+    // 1. Cek di host_bin lokal terlebih dahulu (seperti adb)
+    if (localWrapper.exists() && localWrapper.length() > 0L && localRealBin.exists() && localRealBin.length() > 0L) {
         localWrapper.setExecutable(true, false)
         localRealBin.setExecutable(true, false)
         val ver = runAria2ShellOutput(
@@ -785,18 +759,32 @@ private fun probeAria2HostEnvironment(context: Context): Aria2HostEnv {
         ).trim()
         return Aria2HostEnv(
             binPath = localWrapper.absolutePath,
-            versionLine = ver.ifEmpty { "aria2c ready (App host_bin)" },
+            versionLine = ver.ifEmpty { "aria2c ready" },
             hasBundledAssets = hasBundled,
             hasRoot = hasRoot
+        )
+    }
+
+    // 2. Fallback cek di /data/adb/ksu/bin jika sudah tersedia di sana
+    val ksuWrapper = "$ARIA2_KSU_BIN_DIR/aria2c"
+    val ksuRealBin = "$ARIA2_KSU_BIN_DIR/aria2c.bin"
+    val ksuReady = hasRoot && runAria2RootBool("[ -x '$ksuWrapper' ] && [ -x '$ksuRealBin' ]")
+    if (ksuReady) {
+        val ver = runAria2RootOutput("PATH='$ARIA2_KSU_BIN_DIR':\"\$PATH\" '$ksuWrapper' --version 2>/dev/null | head -n 1").trim()
+        return Aria2HostEnv(
+            binPath = ksuWrapper,
+            versionLine = ver.ifEmpty { "aria2c ready" },
+            hasBundledAssets = hasBundled,
+            hasRoot = true
         )
     }
 
     return Aria2HostEnv(
         binPath = null,
         versionLine = if (hasBundled) {
-            "aria2c not installed yet (ready to prepare from assets)"
+            "aria2c not found yet"
         } else {
-            "aria2c binary missing (import via FE Binary Manager)"
+            "aria2c binary missing"
         },
         hasBundledAssets = hasBundled,
         hasRoot = hasRoot
@@ -813,16 +801,21 @@ private fun prepareAria2Binaries(context: Context, preferRootDir: Boolean): Bool
         val localHostDir = File(context.filesDir, "host_bin").apply { mkdirs() }
         for (fileName in bundledAriaFiles) {
             val outFile = File(localHostDir, fileName)
+            val tmpFile = File(localHostDir, "$fileName.tmp")
             context.assets.open("$ARIA2_ASSET_DIR/$fileName").use { input ->
-                FileOutputStream(outFile).use { output ->
+                FileOutputStream(tmpFile).use { output ->
                     input.copyTo(output)
                 }
+            }
+            if (outFile.exists()) outFile.delete()
+            if (!tmpFile.renameTo(outFile)) {
+                tmpFile.copyTo(outFile, overwrite = true)
+                tmpFile.delete()
             }
             outFile.setReadable(true, false)
             outFile.setExecutable(true, false)
         }
 
-        // Also sync to /data/adb/ksu/bin if root is available so terminal & FE Binary see it too
         if (preferRootDir) {
             runAria2RootBool("mkdir -p '$ARIA2_KSU_BIN_DIR'")
             for (fileName in bundledAriaFiles) {

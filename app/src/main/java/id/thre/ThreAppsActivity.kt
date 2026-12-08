@@ -208,7 +208,7 @@ private val ALL_LAUNCHER_MODULES = listOf(
     LauncherModuleSpec("ADB_FASTBOOT", "ADB & Fastboot", "OTG & Wireless host tool", Icons.Filled.Usb, LauncherRoute.ADB_FASTBOOT),
     LauncherModuleSpec("QDL_FLASH", "QDL Flash", "Qualcomm EDL 9008 host", Icons.Filled.FlashOn, LauncherRoute.QDL_FLASH),
     LauncherModuleSpec("PARTITIONS", "Partitions", "Backup, flash & loop mount", Icons.Filled.DiscFull, LauncherRoute.PARTITIONS),
-    LauncherModuleSpec("ARIA2C", "Aria2c", "Multi-protocol downloader", Icons.Filled.Download, LauncherRoute.ARIA2C),
+    LauncherModuleSpec("ARIA2C", "Downloader", "Multi-protocol downloader", Icons.Filled.Download, LauncherRoute.ARIA2C),
     LauncherModuleSpec("IDENTITY", "Identity", "Kernel uname spoofer", Icons.Filled.Badge, LauncherRoute.IDENTITY, requiresLimitless = true),
     LauncherModuleSpec("SOC", "S-OC", "Kernel power level", Icons.Filled.Speed, LauncherRoute.SOC, requiresLimitless = true)
 )

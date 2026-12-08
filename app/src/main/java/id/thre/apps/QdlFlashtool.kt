@@ -43,7 +43,8 @@ import java.io.FileOutputStream
 import java.util.Locale
 
 private const val QDL_ASSET_PATH = "bin/qdl"
-private const val QDL_BIN_PATH = "/data/adb/ksu/bin/qdl"
+private const val QDL_HOST_BIN_DIR = "host_bin"
+private const val QDL_KSU_BIN_PATH = "/data/adb/ksu/bin/qdl"
 private const val QDL_WORK_DIR = "/data/local/tmp/thre_qdl_work"
 
 private enum class QdlStorageType(val flag: String, val label: String) {
@@ -71,7 +72,8 @@ fun QdlFlashtoolScreen(
     val contentTint = if (visualConfig.hasCustomBg) Color.White else MaterialTheme.colorScheme.onSurface
     val subTint = if (visualConfig.hasCustomBg) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
 
-    var isBinReady by remember { mutableStateOf(false) }
+    var resolvedBinPath by remember { mutableStateOf<String?>(null) }
+    val isBinReady = resolvedBinPath != null
     var hasBundledAsset by remember { mutableStateOf(false) }
     var isPreparingBin by remember { mutableStateOf(false) }
     var edlDeviceInfo by remember { mutableStateOf<String?>(null) }
@@ -106,17 +108,17 @@ fun QdlFlashtoolScreen(
             val bundledExists = withContext(Dispatchers.IO) { hasBundledQdlAsset(context) }
             hasBundledAsset = bundledExists
 
-            var binOk = withContext(Dispatchers.IO) { runQdlRootBool("[ -x '$QDL_BIN_PATH' ]") }
+            var binPath = withContext(Dispatchers.IO) { resolveExistingQdlBinary(context) }
 
-            if (!binOk && autoInstallIfMissing && bundledExists) {
+            if (binPath == null && autoInstallIfMissing && bundledExists) {
                 isPreparingBin = true
-                appendLog("[INIT] qdl binary not found. Auto-installing from bundled assets...")
-                val installed = withContext(Dispatchers.IO) { installQdlFromAssets(context) }
-                if (installed) {
-                    appendLog("[OK] qdl binary installed to $QDL_BIN_PATH")
-                    binOk = withContext(Dispatchers.IO) { runQdlRootBool("[ -x '$QDL_BIN_PATH' ]") }
+                appendLog("[INIT] qdl binary not found. Extracting to host_bin...")
+                val extracted = withContext(Dispatchers.IO) { extractQdlToHostBin(context) }
+                if (extracted != null) {
+                    appendLog("[OK] qdl binary prepared.")
+                    binPath = extracted.absolutePath
                 } else {
-                    appendLog("[ERR] Failed to install qdl binary (check root access).")
+                    appendLog("[ERR] Failed to extract qdl binary from assets.")
                 }
                 isPreparingBin = false
             }
@@ -132,7 +134,7 @@ fun QdlFlashtoolScreen(
                 ).trim().ifBlank { null }
             }
 
-            isBinReady = binOk
+            resolvedBinPath = binPath
             edlDeviceInfo = usbStatus
             isScanningUsb = false
         }
@@ -299,12 +301,14 @@ fun QdlFlashtoolScreen(
                     onClick = {
                         showConfirmFlashDialog = false
                         val prog = programmerFile ?: return@TextButton
+                        val binPath = resolvedBinPath ?: return@TextButton
 
                         isFlashing = true
                         activeJob = scope.launch {
                             appendLog("\n=== STARTING QDL PROCESS ===")
                             withContext(Dispatchers.IO) {
                                 executeQdlStream(
+                                    binPath = binPath,
                                     programmerPath = prog.fullPath,
                                     xmlPaths = xmlFiles.map { it.fullPath },
                                     storage = storageType.flag,
@@ -345,7 +349,7 @@ fun QdlFlashtoolScreen(
                     onBack = onBack,
                     actions = {
                         IconButton(
-                            onClick = { checkEnvironment(autoInstallIfMissing = false) },
+                            onClick = { checkEnvironment(autoInstallIfMissing = true) },
                             enabled = !isScanningUsb && !isPreparingBin && !isFlashing,
                             modifier = Modifier.size(38.dp)
                         ) {
@@ -424,7 +428,6 @@ fun QdlFlashtoolScreen(
                                 }
                             }
 
-                            // Manual fallback button if binary is still missing (e.g. deleted from /data/adb/ksu/bin)
                             if (!isBinReady && !isPreparingBin) {
                                 OutlinedButton(
                                     onClick = { checkEnvironment(autoInstallIfMissing = true) },
@@ -441,9 +444,9 @@ fun QdlFlashtoolScreen(
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = if (hasBundledAsset) {
-                                            "Prepare QDL Binary"
+                                            "Prepare qdl"
                                         } else {
-                                            "No Bundled qdl Asset (Import via FE Binary)"
+                                            "No Bundled qdl Asset"
                                         },
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -758,29 +761,39 @@ private fun hasBundledQdlAsset(context: Context): Boolean {
     }.getOrDefault(false)
 }
 
-private fun installQdlFromAssets(context: Context): Boolean {
-    val stageDir = File(context.cacheDir, "qdl_stage").apply { mkdirs() }
-    val stagedFile = File(stageDir, "qdl")
-    return try {
+private fun resolveExistingQdlBinary(context: Context): String? {
+    val hostBinFile = File(File(context.filesDir, QDL_HOST_BIN_DIR), "qdl")
+    if (hostBinFile.exists() && hostBinFile.length() > 0L) {
+        if (!hostBinFile.canExecute()) {
+            hostBinFile.setExecutable(true, false)
+        }
+        return hostBinFile.absolutePath
+    }
+    if (runQdlRootBool("[ -x '$QDL_KSU_BIN_PATH' ]")) {
+        return QDL_KSU_BIN_PATH
+    }
+    return null
+}
+
+private fun extractQdlToHostBin(context: Context): File? {
+    return runCatching {
+        val binDir = File(context.filesDir, QDL_HOST_BIN_DIR).apply { mkdirs() }
+        val targetFile = File(binDir, "qdl")
+        val tmpFile = File(binDir, "qdl.tmp")
         context.assets.open(QDL_ASSET_PATH).use { input ->
-            FileOutputStream(stagedFile).use { output ->
+            FileOutputStream(tmpFile).use { output ->
                 input.copyTo(output)
             }
         }
-        val qSrc = shellQuoteSingle(stagedFile.absolutePath)
-        val qDst = shellQuoteSingle(QDL_BIN_PATH)
-        runQdlRootBool(
-            "mkdir -p '/data/adb/ksu/bin' && " +
-                "cp -f '$qSrc' '$qDst' && " +
-                "chown 0:0 '$qDst' && " +
-                "chmod 0755 '$qDst' && " +
-                "(chcon u:object_r:system_file:s0 '$qDst' 2>/dev/null || true)"
-        )
-    } catch (_: Exception) {
-        false
-    } finally {
-        runCatching { stagedFile.delete() }
-    }
+        if (targetFile.exists()) targetFile.delete()
+        if (!tmpFile.renameTo(targetFile)) {
+            tmpFile.copyTo(targetFile, overwrite = true)
+            tmpFile.delete()
+        }
+        targetFile.setReadable(true, false)
+        targetFile.setExecutable(true, false)
+        targetFile
+    }.getOrNull()
 }
 
 private fun stageUriToWorkDir(context: Context, uri: Uri): QdlTargetFile? {
@@ -815,6 +828,7 @@ private fun stageUriToWorkDir(context: Context, uri: Uri): QdlTargetFile? {
 }
 
 private fun executeQdlStream(
+    binPath: String,
     programmerPath: String,
     xmlPaths: List<String>,
     storage: String,
@@ -825,8 +839,7 @@ private fun executeQdlStream(
 ) {
     // Official format:
     // qdl [--debug] [--storage <emmc|nand|ufs>] [--finalize-provisioning] [--include <PATH>] <prog.mbn> [<program> <patch> ...]
-    val cmdParts = buildList {
-        add("'$QDL_BIN_PATH'")
+    val args = buildList {
         if (verbose) add("--debug")
         add("--storage")
         add(storage)
@@ -838,8 +851,8 @@ private fun executeQdlStream(
         add("'${shellQuoteSingle(programmerPath)}'")
         xmlPaths.forEach { add("'${shellQuoteSingle(it)}'") }
     }
-    val fullCmd = cmdParts.joinToString(" ")
-    onLine("$ $fullCmd")
+    val fullCmd = "'${shellQuoteSingle(binPath)}' ${args.joinToString(" ")}"
+    onLine("$ qdl ${args.joinToString(" ")}")
 
     runCatching {
         val proc = ProcessBuilder("su", "-c", fullCmd)
