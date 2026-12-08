@@ -603,7 +603,26 @@ private fun MainLauncherHomeScreen(
         mutableStateOf(prefs.getBoolean("fe_menu_center_align", false))
     }
 
-    val defaultModuleIds = remember { ALL_LAUNCHER_MODULES.map { it.id } }
+    //val defaultModuleIds = remember { ALL_LAUNCHER_MODULES.map { it.id } }
+    val defaultModuleIds = remember {
+        listOf(
+            "TERMINAL",
+            "BACKUP",
+            "KIEBOARD",
+            "EDITOR",
+            "ARIA2C",
+            "DEV_OPTIONS",
+            "IDENTITY",
+            "SOC"
+        )
+    }
+    
+    val allAvailableModuleIds = remember(isLimitlessSupported) {
+        ALL_LAUNCHER_MODULES
+            .filter { spec -> !spec.requiresLimitless || isLimitlessSupported }
+            .map { it.id }
+    }
+
     var activeModuleIds by remember {
         val saved = prefs.getString("fe_menu_active_modules", null)
         val parsed = if (saved != null) {
@@ -879,6 +898,14 @@ private fun MainLauncherHomeScreen(
                                         isEditMode = false
                                     }
                                 ) {
+                                    Text("Restore Default")
+                                }
+                                TextButton(
+                                    onClick = {
+                                        saveModuleOrder(allAvailableModuleIds)
+                                        isEditMode = false
+                                    }
+                                ) {
                                     Text("Restore All")
                                 }
                             }
@@ -1143,8 +1170,24 @@ private fun MainLauncherHomeScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAddModuleDialog = false }) {
-                    Text("Done")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (hiddenModules.isNotEmpty()) {
+                        TextButton(
+                            onClick = {
+                                val merged = (activeModuleIds + hiddenModules.map { it.id }).distinct()
+                                saveModuleOrder(merged)
+                                showAddModuleDialog = false
+                            }
+                        ) {
+                            Text("Add All (${hiddenModules.size})")
+                        }
+                    }
+                    TextButton(onClick = { showAddModuleDialog = false }) {
+                        Text("Done")
+                    }
                 }
             }
         )
