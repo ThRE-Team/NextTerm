@@ -243,8 +243,8 @@ fun NextHomeScreen(navigator: DestinationsNavigator) {
                                 launchSingleTop = true
                                 restoreState = true
                             }
-                        },
-                        scrollBehavior = scrollBehavior
+                        }
+                        //scrollBehavior = scrollBehavior
                     )
                 },
                 contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
@@ -648,8 +648,8 @@ private fun NextHomeTopBar(
             containerColor = Color.Transparent,
             scrolledContainerColor = Color.Transparent
         ),
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
+        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        //scrollBehavior = scrollBehavior
     )
 }
 

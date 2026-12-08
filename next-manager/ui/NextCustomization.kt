@@ -182,8 +182,8 @@ fun NextCustomizationScreen(navigator: DestinationsNavigator) {
                 NextSimpleTopBar(
                     title = stringResource(R.string.customization),
                     pillBorder = cardBorder,
-                    onBack = dropUnlessResumed { navigator.popBackStack() },
-                    scrollBehavior = scrollBehavior
+                    onBack = dropUnlessResumed { navigator.popBackStack() }
+                    //scrollBehavior = scrollBehavior
                 )
             },
             snackbarHost = { SnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },

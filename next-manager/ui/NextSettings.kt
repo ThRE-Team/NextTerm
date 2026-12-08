@@ -146,8 +146,8 @@ fun NextSettingScreen(navigator: DestinationsNavigator) {
                 topBar = {
                     NextSimpleTopBar(
                         title = stringResource(R.string.settings),
-                        pillBorder = cardBorder,
-                        scrollBehavior = scrollBehavior
+                        pillBorder = cardBorder
+                        //scrollBehavior = scrollBehavior
                     )
                 },
                 snackbarHost = { SnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },

@@ -571,8 +571,8 @@ fun NextModuleRepoScreen(navigator: DestinationsNavigator) {
                                 )
                             }
                         }
-                    },
-                    scrollBehavior = scrollBehavior
+                    }
+                    //scrollBehavior = scrollBehavior
                 )
             },
             snackbarHost = { SnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },

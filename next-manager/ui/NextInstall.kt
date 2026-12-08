@@ -155,8 +155,8 @@ fun NextInstallScreen(navigator: DestinationsNavigator) {
                                 )
                             }
                         }
-                    },
-                    scrollBehavior = scrollBehavior
+                    }
+                    //scrollBehavior = scrollBehavior
                 )
             },
             contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)

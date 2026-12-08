@@ -229,8 +229,8 @@ fun NextMetaModuleScreen(navigator: DestinationsNavigator) {
                 NextMetaModuleTopBar(
                     title = stringResource(R.string.meta_module_screen),
                     pillBorder = cardBorder,
-                    onBack = dropUnlessResumed { navigator.popBackStack() },
-                    scrollBehavior = scrollBehavior
+                    onBack = dropUnlessResumed { navigator.popBackStack() }
+                    //scrollBehavior = scrollBehavior
                 )
             },
             snackbarHost = { SnackbarHost(snackBarHost) },
@@ -596,6 +596,6 @@ private fun NextMetaModuleTopBar(
             scrolledContainerColor = Color.Transparent
         ),
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
+        //scrollBehavior = scrollBehavior
     )
 }
