@@ -615,23 +615,27 @@ fun NextCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 20.dp,
     border: BorderStroke? = rememberNextBorder(),
+    containerColor: Color? = null,
+    contentColor: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val config = rememberNextVisualConfig()
     val shape = RoundedCornerShape(cornerRadius)
-    val containerColor = if (config.hasCustomBg) {
+    val resolvedContainerColor = containerColor ?: if (config.hasCustomBg) {
         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity)
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
+    val resolvedContentColor = contentColor ?: contentColorFor(resolvedContainerColor)
 
     if (onClick != null) {
         Surface(
             onClick = onClick,
             modifier = modifier,
             shape = shape,
-            color = containerColor,
+            color = resolvedContainerColor,
+            contentColor = resolvedContentColor,
             border = border
         ) {
             Column(content = content)
@@ -640,7 +644,8 @@ fun NextCard(
         Surface(
             modifier = modifier,
             shape = shape,
-            color = containerColor,
+            color = resolvedContainerColor,
+            contentColor = resolvedContentColor,
             border = border
         ) {
             Column(content = content)
@@ -735,115 +740,161 @@ fun NextSimpleTopBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NextSearchTopBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    placeholder: String = "Search...",
+    title: String,
+    searchText: String,
+    onSearchTextChange: (String) -> Unit,
+    onClearClick: () -> Unit,
     pillBorder: BorderStroke? = rememberNextBorder(),
     onBack: (() -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = {}
+    actions: (@Composable RowScope.() -> Unit)? = null,
+    dropdownContent: (@Composable RowScope.() -> Unit)? = null,
+    scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     val config = rememberNextVisualConfig()
+    val pillColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity)
+    val pillContentColor = if (config.hasCustomBg) Color.White else contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
+    var isSearching by remember { mutableStateOf(searchText.isNotEmpty()) }
     val focusRequester = remember { FocusRequester() }
-    val contentTint = if (config.hasCustomBg) {
-        Color.White
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val subTint = if (config.hasCustomBg) {
-        Color.White.copy(alpha = 0.72f)
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val pillColor = if (config.hasCustomBg) {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = config.surfaceOpacity)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = CircleShape,
-        color = pillColor,
-        border = pillBorder
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onBack != null) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = contentTint
-                    )
-                }
-            } else {
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = subTint,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = subTint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = contentTint),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                )
-            }
-
-            if (query.isNotEmpty()) {
-                IconButton(
-                    onClick = { onQueryChange("") },
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Clear",
-                        tint = subTint,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                content = actions
-            )
+    LaunchedEffect(isSearching) {
+        if (isSearching) {
+            runCatching { focusRequester.requestFocus() }
         }
     }
+
+    TopAppBar(
+        title = {
+            if (isSearching) {
+                Surface(
+                    shape = CircleShape,
+                    color = pillColor,
+                    contentColor = pillContentColor,
+                    border = pillBorder,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
+                        .padding(end = 8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = if (config.hasCustomBg) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        BasicTextField(
+                            value = searchText,
+                            onValueChange = onSearchTextChange,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = if (config.hasCustomBg) Color.White else MaterialTheme.colorScheme.onSurface
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(focusRequester),
+                            decorationBox = { innerTextField ->
+                                if (searchText.isEmpty()) {
+                                    Text(
+                                        text = stringResource(android.R.string.search_go),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (config.hasCustomBg) Color.White.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        )
+                        IconButton(
+                            onClick = {
+                                if (searchText.isNotEmpty()) {
+                                    onClearClick()
+                                } else {
+                                    isSearching = false
+                                }
+                            },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        navigationIcon = {
+            if (onBack != null && !isSearching) {
+                Surface(
+                    shape = CircleShape,
+                    color = pillColor,
+                    contentColor = pillContentColor,
+                    border = pillBorder,
+                    modifier = Modifier.padding(start = 8.dp, end = 4.dp)
+                ) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        },
+        actions = {
+            if (!isSearching) {
+                Surface(
+                    shape = CircleShape,
+                    color = pillColor,
+                    contentColor = pillContentColor,
+                    border = pillBorder,
+                    modifier = Modifier.padding(end = 8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                    ) {
+                        IconButton(
+                            onClick = { isSearching = true },
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        actions?.invoke(this)
+                        dropdownContent?.invoke(this)
+                    }
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent
+        ),
+        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        scrollBehavior = scrollBehavior
+    )
 }
