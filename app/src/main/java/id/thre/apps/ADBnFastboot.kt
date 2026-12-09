@@ -49,7 +49,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Usb
@@ -719,7 +719,7 @@ fun AdbFastbootScreen(
                                         },
                                         enabled = !isBusy && env.adbReady && shellCmdInput.isNotBlank()
                                     ) {
-                                        Icon(Icons.Filled.Send, contentDescription = "Run", modifier = Modifier.size(16.dp))
+                                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Run", modifier = Modifier.size(16.dp))
                                     }
                                 }
 

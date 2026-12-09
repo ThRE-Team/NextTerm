@@ -42,7 +42,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Keyboard
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
@@ -412,7 +412,7 @@ fun WeaveScreen(
                             WeaveGuideStepsCard(
                                 title = "How to Use N-Term",
                                 subtitle = "Step-by-step workflow for shell sessions, split file manager, and CLI tools",
-                                icon = Icons.Filled.MenuBook,
+                                icon = Icons.AutoMirrored.Filled.MenuBook,
                                 iconTint = ThreAccentBlue,
                                 steps = nTermSteps,
                                 cardBorder = cardBorder,
@@ -451,7 +451,7 @@ fun WeaveScreen(
                             WeaveGuideStepsCard(
                                 title = "How to Use Back-UP",
                                 subtitle = "Workflow for backing up, restoring, and managing app archives",
-                                icon = Icons.Filled.MenuBook,
+                                icon = Icons.AutoMirrored.Filled.MenuBook,
                                 iconTint = ThreAccentOrange,
                                 steps = backupSteps,
                                 cardBorder = cardBorder,
@@ -501,7 +501,7 @@ fun WeaveScreen(
                             WeaveGuideStepsCard(
                                 title = "How to Use Kieboard",
                                 subtitle = "Setup, terminal extra keys, spacebar trackpad, and visual customization",
-                                icon = Icons.Filled.MenuBook,
+                                icon = Icons.AutoMirrored.Filled.MenuBook,
                                 iconTint = ThreAccentMint,
                                 steps = kieboardSteps,
                                 cardBorder = cardBorder,
@@ -548,7 +548,7 @@ private fun WeaveHeroCard(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Filled.MenuBook,
+                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(26.dp)

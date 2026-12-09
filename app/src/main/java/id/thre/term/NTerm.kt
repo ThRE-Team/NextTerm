@@ -329,12 +329,12 @@ fun NTermScreenStandalone(
 
     fun isShellAlive(session: TerminalSessionState): Boolean {
         val proc = session.shellProcess ?: return false
-        val writer = session.shellWriter ?: return false
+        session.shellWriter ?: return false
         return try {
             proc.exitValue()
             false
         } catch (_: IllegalThreadStateException) {
-            writer != null
+            true
         }
     }
 
