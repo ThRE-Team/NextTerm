@@ -5,9 +5,16 @@
 
 package id.thre.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -26,6 +33,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LineWeight
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -44,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import java.io.File
 import java.util.Locale
@@ -380,6 +389,75 @@ fun EnjoyCustomizationSection() {
         }
     }
 
+    var showWallpaperPermissionDialog by remember { mutableStateOf(false) }
+
+    val allFilesAccessLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (hasWallpaperStoragePermission(context)) {
+            prefs.edit { putString("background_mode", "wallpaper") }
+            backgroundMode = "wallpaper"
+        }
+    }
+
+    val legacyStoragePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            prefs.edit { putString("background_mode", "wallpaper") }
+            backgroundMode = "wallpaper"
+        }
+    }
+
+    if (showWallpaperPermissionDialog) {
+        AlertDialog(
+            onDismissRequest = { showWallpaperPermissionDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Filled.Warning,
+                    contentDescription = null
+                )
+            },
+            title = {
+                Text("Storage Access Required")
+            },
+            text = {
+                Text("This app requires All Files Access permission to read and display your system wallpaper.")
+            },
+            dismissButton = {
+                TextButton(onClick = { showWallpaperPermissionDialog = false }) {
+                    Text("CANCEL")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showWallpaperPermissionDialog = false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                            runCatching {
+                                allFilesAccessLauncher.launch(intent)
+                            }.onFailure {
+                                allFilesAccessLauncher.launch(
+                                    Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                                )
+                            }
+                        } else {
+                            legacyStoragePermissionLauncher.launch(
+                                Manifest.permission.READ_EXTERNAL_STORAGE
+                            )
+                        }
+                    }
+                ) {
+                    Text("ALLOW")
+                }
+            }
+        )
+    }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -469,8 +547,12 @@ fun EnjoyCustomizationSection() {
                                     backgroundMode = "default"
                                 }
                                 "wallpaper" -> {
-                                    prefs.edit { putString("background_mode", "wallpaper") }
-                                    backgroundMode = "wallpaper"
+                                     if (hasWallpaperStoragePermission(context)) {
+                                        prefs.edit { putString("background_mode", "wallpaper") }
+                                        backgroundMode = "wallpaper"
+                                    } else {
+                                        showWallpaperPermissionDialog = true
+                                    }
                                 }
                                 "image" -> {
                                     if (File(context.filesDir, "custom_wallpaper").exists()) {
@@ -983,6 +1065,17 @@ fun EnjoyCustomizationSection() {
                 )
             }
         }
+    }
+}
+
+private fun hasWallpaperStoragePermission(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Environment.isExternalStorageManager()
+    } else {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        ) == PackageManager.PERMISSION_GRANTED
     }
 }
 
