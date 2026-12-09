@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
 import id.thre.ui.EnjoyTheme
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
-import id.thre.ui.NextSimpleTopBar
+import id.thre.ui.NextSearchTopBar
 import id.thre.ui.rememberNextBorder
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -179,7 +179,7 @@ fun NextCustomizationScreen(navigator: DestinationsNavigator) {
         Scaffold(
             containerColor = if (config.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
-                NextSimpleTopBar(
+                NextSearchTopBar(
                     title = stringResource(R.string.customization),
                     pillBorder = cardBorder,
                     onBack = dropUnlessResumed { navigator.popBackStack() }

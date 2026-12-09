@@ -50,7 +50,7 @@ import com.rifsxd.ksunext.ui.util.*
 import id.thre.ui.EnjoyTheme
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
-import id.thre.ui.NextSimpleTopBar
+import id.thre.ui.NextSearchTopBar
 import id.thre.ui.rememberNextBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -144,7 +144,7 @@ fun NextSettingScreen(navigator: DestinationsNavigator) {
             Scaffold(
                 containerColor = if (config.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
                 topBar = {
-                    NextSimpleTopBar(
+                    NextSearchTopBar(
                         title = stringResource(R.string.settings),
                         pillBorder = cardBorder
                         //scrollBehavior = scrollBehavior

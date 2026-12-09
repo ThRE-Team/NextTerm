@@ -95,7 +95,7 @@ import id.thre.ui.EnjoyColorPickerField
 import id.thre.ui.formatEnjoyHexColor
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
-import id.thre.ui.NextSimpleTopBar
+import id.thre.ui.NextSearchTopBar
 import id.thre.ui.ThreAccentBlue
 import id.thre.ui.ThreAccentMint
 import id.thre.ui.rememberNextBorder
@@ -286,7 +286,7 @@ fun KieboardScreen(
                 MaterialTheme.colorScheme.background
             },
             topBar = {
-                NextSimpleTopBar(
+                NextSearchTopBar(
                     title = "Kieboard",
                     subtitle = "Custom PC-Style IME & Theme",
                     pillBorder = cardBorder,

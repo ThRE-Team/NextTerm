@@ -104,7 +104,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
-import id.thre.ui.NextSimpleTopBar
+import id.thre.ui.NextSearchTopBar
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
 import kotlinx.coroutines.Dispatchers
@@ -798,7 +798,7 @@ fun EditTextScreen(
                 MaterialTheme.colorScheme.background
             },
             topBar = {
-                NextSimpleTopBar(
+                NextSearchTopBar(
                     title = if (isDirty) "$fileName *" else fileName,
                     subtitle = subtitleText,
                     pillBorder = cardBorder,

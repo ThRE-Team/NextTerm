@@ -72,7 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
-import id.thre.ui.NextSearchTopBar
+import id.thre.ui.NextSimpleTopBar
 import id.thre.ui.ThreAccentBlue
 import id.thre.ui.ThreAccentMint
 import id.thre.ui.ThreAccentOrange
@@ -163,7 +163,7 @@ fun SystemPropsScreen(
         Scaffold(
             containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
-                NextSearchTopBar(
+                NextSimpleTopBar(
                     title = "System Props",
                     searchText = searchQuery,
                     onSearchTextChange = { searchQuery = it },

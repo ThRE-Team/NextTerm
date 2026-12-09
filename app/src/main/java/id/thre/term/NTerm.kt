@@ -96,7 +96,7 @@ import id.thre.apps.NextMediaController
 import id.thre.apps.NextTabMiniMediaControl
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
-import id.thre.ui.NextSimpleTopBar
+import id.thre.ui.NextSearchTopBar
 import id.thre.ui.ThreTextPrimary
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
@@ -1195,7 +1195,7 @@ fun NTermScreenStandalone(
         Scaffold(
             containerColor = if (bgConfig.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
-                NextSimpleTopBar(
+                NextSearchTopBar(
                     title = "N-Term",
                     onBack = onBack,
                     actions = {
