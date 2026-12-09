@@ -616,10 +616,10 @@ private fun performCropAndSave(
             finalBitmap.recycle()
         }
 
-        prefs.backgroundMode = if (sourceType == KieboardPrefs.BG_WALLPAPER) {
-            KieboardPrefs.BG_WALLPAPER
-        } else {
-            KieboardPrefs.BG_CUSTOM
+        prefs.backgroundMode = when (sourceType) {
+            KieboardPrefs.BG_WALLPAPER -> KieboardPrefs.BG_WALLPAPER
+            KieboardPrefs.BG_FE -> KieboardPrefs.BG_FE
+            else -> KieboardPrefs.BG_CUSTOM
         }
         outFile
     }.getOrNull()

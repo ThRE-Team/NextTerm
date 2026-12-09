@@ -479,7 +479,8 @@ fun KieboardScreen(
                     val bgOptions = listOf(
                         KieboardPrefs.BG_DEFAULT to "Default",
                         KieboardPrefs.BG_WALLPAPER to "Wallpaper",
-                        KieboardPrefs.BG_CUSTOM to "Custom"
+                        KieboardPrefs.BG_CUSTOM to "Custom",
+                        KieboardPrefs.BG_FE to "FE"
                     )
 
                     Row(
@@ -505,6 +506,29 @@ fun KieboardScreen(
                                         }
                                         KieboardPrefs.BG_CUSTOM -> {
                                             galleryLauncher.launch("image/*")
+                                        }
+                                        KieboardPrefs.BG_FE -> {
+                                            val resId = context.resources.getIdentifier(
+                                                "n_manager",
+                                                "drawable",
+                                                context.packageName
+                                            )
+                                            if (resId != 0) {
+                                                val feUri = Uri.parse(
+                                                    "android.resource://${context.packageName}/$resId"
+                                                )
+                                                val cropIntent = Intent(context, ImageCropActivity::class.java).apply {
+                                                    putExtra(ImageCropActivity.EXTRA_SOURCE_TYPE, KieboardPrefs.BG_FE)
+                                                    putExtra(ImageCropActivity.EXTRA_IMAGE_URI, feUri.toString())
+                                                }
+                                                cropLauncher.launch(cropIntent)
+                                            } else {
+                                                Toast.makeText(
+                                                    context,
+                                                    "Drawable n_manager not found",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
                                         }
                                     }
                                 },

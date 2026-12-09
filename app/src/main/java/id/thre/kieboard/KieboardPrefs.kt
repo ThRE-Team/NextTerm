@@ -215,6 +215,7 @@ class KieboardPrefs(context: Context) {
         const val BG_DEFAULT = "default"
         const val BG_WALLPAPER = "wallpaper"
         const val BG_CUSTOM = "custom"
+        const val BG_FE = "fe"
 
         const val BORDER_NONE = "none"
         const val BORDER_DISABLE = "disable"
