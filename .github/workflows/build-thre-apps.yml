@@ -58,7 +58,7 @@ jobs:
       - name: Setup Gradle & Cache
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.14.3'
 
       - name: Resolve Version Metadata (Tag & Commit)
         id: meta
@@ -92,7 +92,7 @@ jobs:
       - name: Build N-Term
         run: |
           if [ ! -f "./gradlew" ]; then
-            gradle wrapper --gradle-version 8.9
+            gradle wrapper --gradle-version 8.14.3
           fi
           chmod +x gradlew
           echo "App Version: ${{ steps.meta.outputs.version }} (Release: ${{ steps.meta.outputs.short_version }})"
@@ -183,7 +183,7 @@ jobs:
 
       - name: Create GitHub Release
         if: ${{ (startsWith(github.ref, 'refs/tags/') || github.event.inputs.create_release == 'true') && github.event.inputs.build_type != 'debug' }}
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.meta.outputs.short_version }}
           name: "N-Term ${{ steps.meta.outputs.short_version }}"
