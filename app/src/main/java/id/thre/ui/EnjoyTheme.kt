@@ -709,6 +709,7 @@ fun NextSimpleTopBar(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         shape = CircleShape,
         color = pillColor,
+        contentColor = contentTint,
         border = pillBorder
     ) {
         Row(
