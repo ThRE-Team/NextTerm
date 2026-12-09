@@ -245,7 +245,7 @@ fun rememberNextVisualConfig(): NextVisualConfig {
             false
         }
 
-        val hasBg = isNext && (bgMode == "wallpaper" || hasCustomImage || hasCustomColorBg)
+        val hasBg = isNext && (bgMode == "wallpaper" || bgMode == "fe" || hasCustomImage || hasCustomColorBg)
 
         return NextVisualConfig(
             isNextLayout = isNext,
@@ -507,6 +507,21 @@ fun NextBackgroundBox(
         }
     }
 
+    val feImageBitmap: ImageBitmap? = remember(config.backgroundMode) {
+        if (config.backgroundMode == "fe") {
+            val resId = context.resources.getIdentifier("n_manager", "drawable", context.packageName)
+            if (resId != 0) {
+                runCatching {
+                    BitmapFactory.decodeResource(context.resources, resId)?.asImageBitmap()
+                }.getOrNull()
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+    }
+
     val systemWallpaperBitmap: ImageBitmap? = remember(config.backgroundMode) {
         if (config.backgroundMode == "wallpaper") {
             runCatching {
@@ -579,11 +594,11 @@ fun NextBackgroundBox(
             .fillMaxSize()
             .then(colorBgModifier)
     ) {
-        if (config.isNextLayout && (config.backgroundMode == "image" || config.backgroundMode == "wallpaper")) {
-            val activeBitmap = if (config.backgroundMode == "image") {
-                customImageBitmap
-            } else {
-                systemWallpaperBitmap
+        if (config.isNextLayout && (config.backgroundMode == "image" || config.backgroundMode == "wallpaper" || config.backgroundMode == "fe")) {
+            val activeBitmap = when (config.backgroundMode) {
+                "image" -> customImageBitmap
+                "fe" -> feImageBitmap
+                else -> systemWallpaperBitmap
             }
 
             if (activeBitmap != null) {

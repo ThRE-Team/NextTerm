@@ -455,7 +455,8 @@ fun EnjoyCustomizationSection() {
                     "default" to "Default",
                     "wallpaper" to "Wallpaper",
                     "image" to "Image",
-                    "color" to "Color"
+                    "color" to "Color",
+                    "fe" to "FE"
                 )
                 modes.forEach { (mode, label) ->
                     FilterChip(
@@ -491,6 +492,10 @@ fun EnjoyCustomizationSection() {
                                         putInt("bg_color_solid", initialSolid)
                                     }
                                     backgroundMode = "color"
+                                }
+                                "fe" -> {
+                                    prefs.edit { putString("background_mode", "fe") }
+                                    backgroundMode = "fe"
                                 }
                             }
                         },
@@ -699,7 +704,7 @@ fun EnjoyCustomizationSection() {
                 )
             }
 
-            if (backgroundMode == "wallpaper" || backgroundMode == "image") {
+            if (backgroundMode == "wallpaper" || backgroundMode == "image" || backgroundMode == "fe") {
                 EnjoyOpacitySlider(
                     icon = Icons.Filled.Opacity,
                     title = if (backgroundMode == "wallpaper") "Wallpaper Opacity" else "Image Opacity",
@@ -711,7 +716,7 @@ fun EnjoyCustomizationSection() {
                 )
             }
 
-            if (backgroundMode == "wallpaper" || backgroundMode == "image" || backgroundMode == "color") {
+            if (backgroundMode == "wallpaper" || backgroundMode == "image" || backgroundMode == "fe" || backgroundMode == "color") {
                 EnjoyOpacitySlider(
                     icon = Icons.Filled.Opacity,
                     title = "Surface Opacity",
