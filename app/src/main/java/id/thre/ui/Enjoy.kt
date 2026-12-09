@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LineWeight
 import androidx.compose.material.icons.filled.Opacity
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
@@ -505,22 +506,48 @@ fun EnjoyCustomizationSection() {
         if (homeStyle == "next_manager") {
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-            // --- SECTION 2: BACKGROUND (default, wallpaper, image, color) ---
+            // --- SECTION 2: BACKGROUND (wallpaper, image, color, fe) ---
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Wallpaper,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Background & Opacity",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Wallpaper,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Background & Opacity",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        File(context.filesDir, "custom_wallpaper").delete()
+                        prefs.edit { putString("background_mode", "default") }
+                        backgroundMode = "default"
+                    },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Restore,
+                        contentDescription = "Reset Background to Default",
+                        modifier = Modifier.size(18.dp),
+                        tint = if (backgroundMode != "default") {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            secondaryTint
+                        }
+                    )
+                }
             }
 
             Row(
@@ -530,7 +557,6 @@ fun EnjoyCustomizationSection() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val modes = listOf(
-                    "default" to "Default",
                     "wallpaper" to "Wallpaper",
                     "image" to "Image",
                     "color" to "Color",
@@ -815,22 +841,47 @@ fun EnjoyCustomizationSection() {
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-            // --- SECTION 3: CARD BORDER (default, accent, gradient, color, disable + thickness) ---
+            // --- SECTION 3: CARD BORDER (accent, gradient, color, disable + thickness) ---
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    imageVector = Icons.Filled.BorderStyle,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Card Border",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.BorderStyle,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Card Border",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        prefs.edit { putString("border_style", "default") }
+                        borderStyle = "default"
+                    },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Restore,
+                        contentDescription = "Reset Border to Default",
+                        modifier = Modifier.size(18.dp),
+                        tint = if (borderStyle != "default") {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            secondaryTint
+                        }
+                    )
+                }
             }
 
             Row(
@@ -840,7 +891,6 @@ fun EnjoyCustomizationSection() {
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val borderOptions = listOf(
-                    "default" to "Default",
                     "accent" to "Accent",
                     "gradient" to "Gradient",
                     "color" to "Color",
