@@ -134,6 +134,7 @@ import id.thre.apps.NextBackupScreen
 import id.thre.apps.PartitionScreen
 import id.thre.apps.QdlFlashtoolScreen
 import id.thre.apps.SystemPropsScreen
+import id.thre.apps.ShizukuShellScreen
 import id.thre.apps.ThermalKcalScreen
 import id.thre.apps.WeaveScreen
 import id.thre.kieboard.KieboardScreen
@@ -177,6 +178,7 @@ private enum class LauncherRoute {
     QDL_FLASH,
     PARTITIONS,
     ARIA2C,
+    SHIZUKU_SHELL,
     IDENTITY,
     SOC,
     WEAVE
@@ -210,6 +212,7 @@ private val ALL_LAUNCHER_MODULES = listOf(
     LauncherModuleSpec("QDL_FLASH", "QDL Flash", "Qualcomm EDL 9008 host", Icons.Filled.FlashOn, LauncherRoute.QDL_FLASH),
     LauncherModuleSpec("PARTITIONS", "Partitions", "Backup, flash & loop mount", Icons.Filled.DiscFull, LauncherRoute.PARTITIONS),
     LauncherModuleSpec("ARIA2C", "Downloader", "Multi-protocol downloader", Icons.Filled.Download, LauncherRoute.ARIA2C),
+    LauncherModuleSpec("SHIZUKU_SHELL", "Shizuku Shell", "Simple Shizuku shell", Icons.Filled.Terminal, LauncherRoute.SHIZUKU_SHELL),
     LauncherModuleSpec("IDENTITY", "Identity", "Kernel uname spoofer", Icons.Filled.Badge, LauncherRoute.IDENTITY, requiresLimitless = true),
     LauncherModuleSpec("SOC", "S-OC", "Kernel power level", Icons.Filled.Speed, LauncherRoute.SOC, requiresLimitless = true)
 )
@@ -342,6 +345,12 @@ class Activity : ComponentActivity() {
 
                     LauncherRoute.ARIA2C -> {
                         Aria2cScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+                    
+                    LauncherRoute.SHIZUKU_SHELL -> {
+                        ShizukuShellScreen(
                             onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
