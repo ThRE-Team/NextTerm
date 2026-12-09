@@ -110,10 +110,12 @@ fi
 # 6. Salin resource ikon, mipmap adaptive icon, dan XML keyboard (tanpa menimpa file bawaan KSU)
 echo "Copying drawable, mipmap, and xml resources..."
 mkdir -p "$KSU_MANAGER/app/src/main/res/drawable" \
+         "$KSU_MANAGER/app/src/main/res/drawable-nodpi" \
          "$KSU_MANAGER/app/src/main/res/mipmap-anydpi-v26" \
          "$KSU_MANAGER/app/src/main/res/xml"
 
 cp -rn "$TERM_REPO/app/src/main/res/drawable/"* "$KSU_MANAGER/app/src/main/res/drawable/" 2>/dev/null || true
+cp -rn "$TERM_REPO/app/src/main/res/drawable-nodpi/"* "$KSU_MANAGER/app/src/main/res/drawable-nodpi/" 2>/dev/null || true
 cp -rn "$TERM_REPO/app/src/main/res/mipmap-anydpi-v26/"* "$KSU_MANAGER/app/src/main/res/mipmap-anydpi-v26/" 2>/dev/null || true
 cp -rn "$TERM_REPO/app/src/main/res/xml/"* "$KSU_MANAGER/app/src/main/res/xml/" 2>/dev/null || true
 
