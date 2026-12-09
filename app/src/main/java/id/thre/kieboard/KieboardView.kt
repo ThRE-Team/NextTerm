@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -98,9 +99,12 @@ class KieboardView(context: Context) : View(context) {
     // EnjoyTheme Card Colors (for BORDER_ENJOY mode)
     private var enjoySurfaceContainer: Int = 0
     private var enjoyDefaultBorderColor: Int = 0
-    private var enjoyBorderStyle: String = "default"
+    private var enjoyBorderConfig = prefs.getEnjoyBorderConfig()
     private var lastEnjoyShaderWidth: Int = -1
     private var enjoyGradientShader: LinearGradient? = null
+    private var enjoyCustomUnitShader: LinearGradient? = null
+    private val enjoyShaderMatrix = Matrix()
+    private val enjoyCircleRect = RectF()
 
     private val bgPaint = Paint()
     private val keyBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -477,8 +481,9 @@ class KieboardView(context: Context) : View(context) {
         )
         scrimPaint.color = enjoyScrimColor
 
-        enjoyBorderStyle = prefs.getEnjoyBorderStyle()
+        enjoyBorderConfig = prefs.getEnjoyBorderConfig()
         lastEnjoyShaderWidth = -1
+        enjoyCustomUnitShader = null
 
         customBgColor1 = prefs.customBgColor1
         customBgColor2 = prefs.customBgColor2
@@ -1010,6 +1015,111 @@ class KieboardView(context: Context) : View(context) {
         }
     }
 
+    private fun resolveEnjoyBorderMode(): String {
+        return when (enjoyBorderConfig.style) {
+            "accent", "gradient", "color", "disable" -> enjoyBorderConfig.style
+            else -> if (enjoyBorderConfig.hasCustomBg || hasCustomBackground()) "gradient" else "accent"
+        }
+    }
+
+    private fun getOrBuildCustomUnitShader(): LinearGradient {
+        enjoyCustomUnitShader?.let { return it }
+
+        val cTop = if (enjoyBorderConfig.colorTop != 0) enjoyBorderConfig.colorTop else COLOR_THRE_MINT
+        val cBottom = if (enjoyBorderConfig.colorBottom != 0) enjoyBorderConfig.colorBottom else COLOR_GEMINI_PURPLE
+        val cLeft = if (enjoyBorderConfig.colorLeft != 0) enjoyBorderConfig.colorLeft else COLOR_THRE_BLUE
+        val cRight = if (enjoyBorderConfig.colorRight != 0) enjoyBorderConfig.colorRight else COLOR_GEMINI_PINK
+
+        val activeEntries = ArrayList<Pair<Int, Int>>(4)
+        if (enjoyBorderConfig.gradTop) activeEntries.add(0 to cTop)
+        if (enjoyBorderConfig.gradBottom) activeEntries.add(1 to cBottom)
+        if (enjoyBorderConfig.gradLeft) activeEntries.add(2 to cLeft)
+        if (enjoyBorderConfig.gradRight) activeEntries.add(3 to cRight)
+
+        val shader = when {
+            activeEntries.isEmpty() -> LinearGradient(
+                0f, 0f, 0f, 1f, cTop, cBottom, Shader.TileMode.CLAMP
+            )
+            activeEntries.size == 1 -> {
+                val c = activeEntries[0].second
+                LinearGradient(0f, 0f, 0f, 1f, c, c, Shader.TileMode.CLAMP)
+            }
+            activeEntries.size == 2 -> {
+                val pair = setOf(activeEntries[0].first, activeEntries[1].first)
+                when (pair) {
+                    setOf(0, 1) -> LinearGradient(0f, 0f, 0f, 1f, cTop, cBottom, Shader.TileMode.CLAMP)
+                    setOf(2, 3) -> LinearGradient(0f, 0f, 1f, 0f, cLeft, cRight, Shader.TileMode.CLAMP)
+                    setOf(0, 3) -> LinearGradient(0f, 0f, 1f, 1f, cTop, cRight, Shader.TileMode.CLAMP)
+                    setOf(0, 2) -> LinearGradient(1f, 0f, 0f, 1f, cTop, cLeft, Shader.TileMode.CLAMP)
+                    setOf(1, 3) -> LinearGradient(0f, 1f, 1f, 0f, cBottom, cRight, Shader.TileMode.CLAMP)
+                    setOf(1, 2) -> LinearGradient(1f, 1f, 0f, 0f, cBottom, cLeft, Shader.TileMode.CLAMP)
+                    else -> LinearGradient(
+                        0f, 0f, 1f, 1f, activeEntries[0].second, activeEntries[1].second, Shader.TileMode.CLAMP
+                    )
+                }
+            }
+            else -> {
+                val clockwise = ArrayList<Int>(4)
+                if (enjoyBorderConfig.gradTop) clockwise.add(cTop)
+                if (enjoyBorderConfig.gradRight) clockwise.add(cRight)
+                if (enjoyBorderConfig.gradBottom) clockwise.add(cBottom)
+                if (enjoyBorderConfig.gradLeft) clockwise.add(cLeft)
+                LinearGradient(0f, 0f, 1f, 1f, clockwise.toIntArray(), null, Shader.TileMode.CLAMP)
+            }
+        }
+
+        enjoyCustomUnitShader = shader
+        return shader
+    }
+
+    private fun applyEnjoyBorderStroke(rect: RectF, density: Float): Boolean {
+        val mode = resolveEnjoyBorderMode()
+        if (mode == "disable") return false
+
+        enjoyStrokePaint.strokeWidth = enjoyBorderConfig.widthDp * density
+
+        when (mode) {
+            "gradient" -> {
+                if (lastEnjoyShaderWidth != width || enjoyGradientShader == null) {
+                    enjoyGradientShader = LinearGradient(
+                        0f, 0f, max(1f, width.toFloat()), 0f,
+                        intArrayOf(colorAccent, COLOR_GEMINI_PURPLE, COLOR_GEMINI_PINK),
+                        null,
+                        Shader.TileMode.CLAMP
+                    )
+                    lastEnjoyShaderWidth = width
+                }
+                enjoyStrokePaint.shader = enjoyGradientShader
+            }
+            "color" -> {
+                if (enjoyBorderConfig.isGradient) {
+                    val unitShader = getOrBuildCustomUnitShader()
+                    enjoyShaderMatrix.reset()
+                    enjoyShaderMatrix.setScale(max(1f, rect.width()), max(1f, rect.height()))
+                    enjoyShaderMatrix.postTranslate(rect.left, rect.top)
+                    unitShader.setLocalMatrix(enjoyShaderMatrix)
+                    enjoyStrokePaint.shader = unitShader
+                } else {
+                    enjoyStrokePaint.shader = null
+                    enjoyStrokePaint.color = if (enjoyBorderConfig.colorSolid != 0) {
+                        enjoyBorderConfig.colorSolid
+                    } else {
+                        colorAccent
+                    }
+                }
+            }
+            "accent" -> {
+                enjoyStrokePaint.shader = null
+                enjoyStrokePaint.color = colorAccent
+            }
+            else -> {
+                enjoyStrokePaint.shader = null
+                enjoyStrokePaint.color = enjoyDefaultBorderColor
+            }
+        }
+        return true
+    }
+
     private fun drawEnjoyKeyRect(
         canvas: Canvas,
         rect: RectF,
@@ -1021,11 +1131,10 @@ class KieboardView(context: Context) : View(context) {
     ) {
         val opacity = prefs.enjoyKeyOpacity
         val baseAlpha = (opacity * 255f).toInt().coerceIn(0, 255)
-        val effectiveAlpha = when {
-            isPressed -> min(255, baseAlpha + 55)
-            isAccentHighlighted -> min(255, max(baseAlpha, 145) + 25)
-            isFuncKey -> min(255, baseAlpha + 18)
-            else -> baseAlpha
+        val effectiveAlpha = if (isPressed) {
+            min(255, baseAlpha + 55)
+        } else {
+            baseAlpha
         }
 
         val fillBaseColor = when {
@@ -1044,38 +1153,7 @@ class KieboardView(context: Context) : View(context) {
             canvas.drawRoundRect(rect, radius, radius, enjoyFillPaint)
         }
 
-        if (enjoyBorderStyle != "disable") {
-            enjoyStrokePaint.strokeWidth = if (isAccentHighlighted) 1.25f * density else 1.0f * density
-            when {
-                isAccentHighlighted -> {
-                    enjoyStrokePaint.shader = null
-                    enjoyStrokePaint.color = colorAccent
-                }
-                enjoyBorderStyle == "gradient" -> {
-                    if (lastEnjoyShaderWidth != width || enjoyGradientShader == null) {
-                        enjoyGradientShader = LinearGradient(
-                            0f, 0f, max(1f, width.toFloat()), 0f,
-                            intArrayOf(colorAccent, COLOR_GEMINI_PURPLE, COLOR_GEMINI_PINK),
-                            null,
-                            Shader.TileMode.CLAMP
-                        )
-                        lastEnjoyShaderWidth = width
-                    }
-                    enjoyStrokePaint.shader = enjoyGradientShader
-                }
-                enjoyBorderStyle == "accent" -> {
-                    enjoyStrokePaint.shader = null
-                    enjoyStrokePaint.color = colorAccent
-                }
-                isFuncKey -> {
-                    enjoyStrokePaint.shader = null
-                    enjoyStrokePaint.color = blendColors(enjoyDefaultBorderColor, colorAccent, 0.28f)
-                }
-                else -> {
-                    enjoyStrokePaint.shader = null
-                    enjoyStrokePaint.color = enjoyDefaultBorderColor
-                }
-            }
+        if (applyEnjoyBorderStroke(rect, density)) {
             canvas.drawRoundRect(rect, radius, radius, enjoyStrokePaint)
         }
     }
@@ -1092,11 +1170,10 @@ class KieboardView(context: Context) : View(context) {
     ) {
         val opacity = prefs.enjoyKeyOpacity
         val baseAlpha = (opacity * 255f).toInt().coerceIn(0, 255)
-        val effectiveAlpha = when {
-            isPressed -> min(255, baseAlpha + 55)
-            isAccentHighlighted -> min(255, max(baseAlpha, 155) + 25)
-            isFuncKey -> min(255, baseAlpha + 18)
-            else -> baseAlpha
+        val effectiveAlpha = if (isPressed) {
+            min(255, baseAlpha + 55)
+        } else {
+            baseAlpha
         }
 
         val fillBaseColor = when {
@@ -1115,38 +1192,8 @@ class KieboardView(context: Context) : View(context) {
             canvas.drawCircle(cx, cy, radius, enjoyFillPaint)
         }
 
-        if (enjoyBorderStyle != "disable") {
-            enjoyStrokePaint.strokeWidth = if (isAccentHighlighted) 1.25f * density else 1.0f * density
-            when {
-                isAccentHighlighted -> {
-                    enjoyStrokePaint.shader = null
-                    enjoyStrokePaint.color = colorAccent
-                }
-                enjoyBorderStyle == "gradient" -> {
-                    if (lastEnjoyShaderWidth != width || enjoyGradientShader == null) {
-                        enjoyGradientShader = LinearGradient(
-                            0f, 0f, max(1f, width.toFloat()), 0f,
-                            intArrayOf(colorAccent, COLOR_GEMINI_PURPLE, COLOR_GEMINI_PINK),
-                            null,
-                            Shader.TileMode.CLAMP
-                        )
-                        lastEnjoyShaderWidth = width
-                    }
-                    enjoyStrokePaint.shader = enjoyGradientShader
-                }
-                enjoyBorderStyle == "accent" -> {
-                    enjoyStrokePaint.shader = null
-                    enjoyStrokePaint.color = colorAccent
-                }
-                isFuncKey -> {
-                    enjoyStrokePaint.shader = null
-                    enjoyStrokePaint.color = blendColors(enjoyDefaultBorderColor, colorAccent, 0.28f)
-                }
-                else -> {
-                    enjoyStrokePaint.shader = null
-                    enjoyStrokePaint.color = enjoyDefaultBorderColor
-                }
-            }
+        enjoyCircleRect.set(cx - radius, cy - radius, cx + radius, cy + radius)
+        if (applyEnjoyBorderStroke(enjoyCircleRect, density)) {
             canvas.drawCircle(cx, cy, radius, enjoyStrokePaint)
         }
     }
@@ -2016,5 +2063,8 @@ class KieboardView(context: Context) : View(context) {
             arrayOf("&", "%", "+", "\"", "-", ":", "'", "@"),
             arrayOf(";", "/", "(", ")", "#", "!", ",", "?")
         )
+
+        private val COLOR_THRE_MINT = Color.parseColor("#4CE0B3")
+        private val COLOR_THRE_BLUE = Color.parseColor("#8CC5E3")
     }
 }

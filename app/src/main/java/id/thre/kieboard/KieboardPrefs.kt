@@ -64,20 +64,6 @@ class KieboardPrefs(context: Context) {
         return enjoyCachePrefs
     }
 
-    private fun syncEnjoySettingsToDeCache() {
-        if (!isUserUnlocked()) return
-        runCatching {
-            val ceEnjoy = appContext.getSharedPreferences(ENJOY_PREF_NAME, Context.MODE_PRIVATE)
-            enjoyCachePrefs.edit {
-                putString("home_style", ceEnjoy.getString("home_style", "next_manager"))
-                putString("border_style", ceEnjoy.getString("border_style", "default"))
-                putFloat("wallpaper_opacity", ceEnjoy.getFloat("wallpaper_opacity", 0.60f))
-                putBoolean("enable_amoled", ceEnjoy.getBoolean("enable_amoled", false))
-                putString("theme_mode", ceEnjoy.getString("theme_mode", "system"))
-            }
-        }
-    }
-
     var isNumberRowEnabled: Boolean
         get() = prefs.getBoolean(KEY_NUMBER_ROW, false)
         set(value) = prefs.edit { putBoolean(KEY_NUMBER_ROW, value) }
@@ -237,5 +223,74 @@ class KieboardPrefs(context: Context) {
 
         const val DEFAULT_CUSTOM_NUM_ITEMS = "(, ), {, }, [, ], ;, =, /, \\"
         const val DEFAULT_SPACE_TEXT = "linex Project"
+    }
+    
+    data class EnjoyBorderConfig(
+        val style: String,
+        val widthDp: Float,
+        val colorSolid: Int,
+        val isGradient: Boolean,
+        val gradTop: Boolean,
+        val gradBottom: Boolean,
+        val gradLeft: Boolean,
+        val gradRight: Boolean,
+        val colorTop: Int,
+        val colorBottom: Int,
+        val colorLeft: Int,
+        val colorRight: Int,
+        val hasCustomBg: Boolean
+    )
+
+    private fun syncEnjoySettingsToDeCache() {
+        if (!isUserUnlocked()) return
+        runCatching {
+            val ceEnjoy = appContext.getSharedPreferences(ENJOY_PREF_NAME, Context.MODE_PRIVATE)
+            enjoyCachePrefs.edit {
+                putString("home_style", ceEnjoy.getString("home_style", "next_manager"))
+                putString("background_mode", ceEnjoy.getString("background_mode", "default"))
+                putString("border_style", ceEnjoy.getString("border_style", "default"))
+                putFloat("border_width", ceEnjoy.getFloat("border_width", 1.0f).coerceIn(0.5f, 3.0f))
+                putInt("border_color_solid", ceEnjoy.getInt("border_color_solid", 0))
+                putBoolean("border_gradient", ceEnjoy.getBoolean("border_gradient", false))
+                putBoolean("border_grad_top", ceEnjoy.getBoolean("border_grad_top", true))
+                putBoolean("border_grad_bottom", ceEnjoy.getBoolean("border_grad_bottom", true))
+                putBoolean("border_grad_left", ceEnjoy.getBoolean("border_grad_left", false))
+                putBoolean("border_grad_right", ceEnjoy.getBoolean("border_grad_right", false))
+                putInt("border_color_top", ceEnjoy.getInt("border_color_top", 0))
+                putInt("border_color_bottom", ceEnjoy.getInt("border_color_bottom", 0))
+                putInt("border_color_left", ceEnjoy.getInt("border_color_left", 0))
+                putInt("border_color_right", ceEnjoy.getInt("border_color_right", 0))
+                putFloat("wallpaper_opacity", ceEnjoy.getFloat("wallpaper_opacity", 0.60f))
+                putBoolean("enable_amoled", ceEnjoy.getBoolean("enable_amoled", false))
+                putString("theme_mode", ceEnjoy.getString("theme_mode", "system"))
+            }
+        }
+    }
+
+    fun getEnjoyBorderConfig(): EnjoyBorderConfig {
+        val sp = getActiveEnjoyPrefs()
+        val homeStyle = sp.getString("home_style", "next_manager") ?: "next_manager"
+        val style = if (homeStyle != "next_manager") {
+            "disable"
+        } else {
+            sp.getString("border_style", "default") ?: "default"
+        }
+        val bgMode = sp.getString("background_mode", "default") ?: "default"
+
+        return EnjoyBorderConfig(
+            style = style,
+            widthDp = sp.getFloat("border_width", 1.0f).coerceIn(0.5f, 3.0f),
+            colorSolid = sp.getInt("border_color_solid", 0),
+            isGradient = sp.getBoolean("border_gradient", false),
+            gradTop = sp.getBoolean("border_grad_top", true),
+            gradBottom = sp.getBoolean("border_grad_bottom", true),
+            gradLeft = sp.getBoolean("border_grad_left", false),
+            gradRight = sp.getBoolean("border_grad_right", false),
+            colorTop = sp.getInt("border_color_top", 0),
+            colorBottom = sp.getInt("border_color_bottom", 0),
+            colorLeft = sp.getInt("border_color_left", 0),
+            colorRight = sp.getInt("border_color_right", 0),
+            hasCustomBg = homeStyle == "next_manager" && bgMode != "default"
+        )
     }
 }
