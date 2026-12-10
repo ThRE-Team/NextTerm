@@ -410,7 +410,7 @@ fun EnjoyTheme(
                     Color(visualConfig.borderColorLeft)
                 else -> finalColorScheme.primary
             }
-            "gradient" -> NextGeminiPurple
+            "gradient" -> finalColorScheme.primary
             else -> finalColorScheme.primary
         }
         finalColorScheme.copy(primary = borderPrimary)
