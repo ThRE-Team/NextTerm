@@ -308,9 +308,6 @@ fun EnjoyCustomizationSection() {
     var borderColorLeft by remember { mutableIntStateOf(prefs.getInt("border_color_left", 0)) }
     var borderColorRight by remember { mutableIntStateOf(prefs.getInt("border_color_right", 0)) }
     var activeBorderSide by remember { mutableIntStateOf(0) }
-    var iconFollowBorder by remember {
-        mutableStateOf(prefs.getBoolean("icon_follow_border", false))
-    }
 
     // Opacity State
     var wallpaperOpacity by remember {
@@ -364,7 +361,6 @@ fun EnjoyCustomizationSection() {
                 "border_color_right" -> borderColorRight = sp.getInt("border_color_right", 0)
                 "wallpaper_opacity" -> wallpaperOpacity = sp.getFloat("wallpaper_opacity", 0.60f)
                 "card_opacity" -> surfaceOpacity = sp.getFloat("card_opacity", 0.75f)
-                "icon_follow_border" -> iconFollowBorder = sp.getBoolean("icon_follow_border", false)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -1115,33 +1111,6 @@ fun EnjoyCustomizationSection() {
                     onValueChange = { nextDp ->
                         borderWidthDp = nextDp
                         prefs.edit { putFloat("border_width", nextDp) }
-                    }
-                )
-            }
-            
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Icon Follows Border Color",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = primaryTint
-                    )
-                    Text(
-                        text = "Match app logo & icons to active border",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryTint
-                    )
-                }
-                Switch(
-                    checked = iconFollowBorder,
-                    onCheckedChange = { checked ->
-                        iconFollowBorder = checked
-                        prefs.edit { putBoolean("icon_follow_border", checked) }
                     }
                 )
             }

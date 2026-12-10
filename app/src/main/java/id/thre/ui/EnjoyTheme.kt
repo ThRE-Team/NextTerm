@@ -1105,6 +1105,11 @@ fun NextHomeTopBar(
 
     val isTitleClickable = spinLogoOnClick || onTitleClick != null
 
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    }
+
     TopAppBar(
         title = {
             Row(
@@ -1114,9 +1119,14 @@ fun NextHomeTopBar(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() }
                     ) {
-                        if (spinLogoOnClick && !isSpinning) {
-                            isSpinning = true
-                            rotationTarget += 360f * 6
+                        if (spinLogoOnClick) {
+                            if (!isSpinning) {
+                                isSpinning = true
+                                rotationTarget += 360f * 6
+                            }
+                            prefs.edit()
+                                .putBoolean("icon_follow_border", !config.iconFollowBorder)
+                                .apply()
                         }
                         onTitleClick?.invoke()
                     }
