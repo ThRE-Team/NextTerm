@@ -101,7 +101,9 @@ data class NextVisualConfig(
     val borderColorTop: Int = 0,
     val borderColorBottom: Int = 0,
     val borderColorLeft: Int = 0,
-    val borderColorRight: Int = 0
+    val borderColorRight: Int = 0,
+    // icon follow border color
+    val iconFollowBorder: Boolean = false
 )
 
 /**
@@ -239,6 +241,7 @@ fun rememberNextVisualConfig(): NextVisualConfig {
         val bcBottom = prefs.getInt("border_color_bottom", 0)
         val bcLeft = prefs.getInt("border_color_left", 0)
         val bcRight = prefs.getInt("border_color_right", 0)
+        val iconFollowBorder = prefs.getBoolean("icon_follow_border", false)
 
         val hasCustomImage = bgMode == "image" && File(context.filesDir, "custom_wallpaper").exists()
         val hasCustomColorBg = if (bgMode == "color") {
@@ -289,7 +292,8 @@ fun rememberNextVisualConfig(): NextVisualConfig {
             borderColorTop = bcTop,
             borderColorBottom = bcBottom,
             borderColorLeft = bcLeft,
-            borderColorRight = bcRight
+            borderColorRight = bcRight,
+            iconFollowBorder = iconFollowBorder
         )
     }
 
@@ -385,8 +389,24 @@ fun EnjoyTheme(
         baseColorScheme
     }
 
+    val visualConfig = rememberNextVisualConfig()
+    val themedColorScheme = if (visualConfig.iconFollowBorder && visualConfig.borderStyle == "color") {
+        val borderPrimary = when {
+            !visualConfig.isBorderGradient && visualConfig.borderColorSolid != 0 ->
+                Color(visualConfig.borderColorSolid)
+            visualConfig.isBorderGradient && visualConfig.borderColorTop != 0 ->
+                Color(visualConfig.borderColorTop)
+            visualConfig.isBorderGradient && visualConfig.borderColorLeft != 0 ->
+                Color(visualConfig.borderColorLeft)
+            else -> finalColorScheme.primary
+        }
+        finalColorScheme.copy(primary = borderPrimary)
+    } else {
+        finalColorScheme
+    }
+
     MaterialTheme(
-        colorScheme = finalColorScheme,
+        colorScheme = themedColorScheme,
         content = content
     )
 }
@@ -1161,6 +1181,11 @@ fun FELogo(
     }
     val accentColor = MaterialTheme.colorScheme.primary
     val borderBrush = border?.brush ?: SolidColor(accentColor.copy(alpha = 0.6f))
+    val iconBrush = if (config.iconFollowBorder && border != null) {
+        border.brush
+    } else {
+        SolidColor(accentColor)
+    }
 
     Canvas(modifier = modifier) {
         val s = size.minDimension / 154f
@@ -1189,23 +1214,42 @@ fun FELogo(
 
         // 2. Inner Split Divider
         drawLine(
-            color = accentColor.copy(alpha = 0.30f),
+            brush = iconBrush,
             start = pt(125f, 72f),
             end = pt(125f, 168f),
-            strokeWidth = 3.5f * s
+            strokeWidth = 3.5f * s,
+            alpha = 0.30f
         )
 
         // 3. Left Pane: Root Hash '#'
         val hashStroke = 6f * s
-        drawLine(accentColor, pt(88f, 94f), pt(82f, 146f), hashStroke, StrokeCap.Round)
-        drawLine(accentColor, pt(106f, 94f), pt(100f, 146f), hashStroke, StrokeCap.Round)
-        drawLine(accentColor, pt(74f, 112f), pt(114f, 112f), hashStroke, StrokeCap.Round)
-        drawLine(accentColor, pt(72f, 128f), pt(112f, 128f), hashStroke, StrokeCap.Round)
+        drawLine(iconBrush, pt(88f, 94f), pt(82f, 146f), hashStroke, StrokeCap.Round)
+        drawLine(iconBrush, pt(106f, 94f), pt(100f, 146f), hashStroke, StrokeCap.Round)
+        drawLine(iconBrush, pt(74f, 112f), pt(114f, 112f), hashStroke, StrokeCap.Round)
+        drawLine(iconBrush, pt(72f, 128f), pt(112f, 128f), hashStroke, StrokeCap.Round)
 
         // 4. Right Pane: 3 Layered Stack Bars
         val barStroke = 5.5f * s
-        drawLine(accentColor, pt(137f, 98f), pt(164f, 98f), barStroke, StrokeCap.Round)
-        drawLine(accentColor.copy(alpha = 0.80f), pt(137f, 120f), pt(164f, 120f), barStroke, StrokeCap.Round)
-        drawLine(accentColor, pt(137f, 142f), pt(155f, 142f), barStroke, StrokeCap.Round)
+        drawLine(iconBrush, pt(137f, 98f), pt(164f, 98f), barStroke, StrokeCap.Round)
+        drawLine(iconBrush, pt(137f, 120f), pt(164f, 120f), barStroke, StrokeCap.Round, alpha = 0.80f)
+        drawLine(iconBrush, pt(137f, 142f), pt(155f, 142f), barStroke, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun rememberNextIconColor(): Color {
+    val config = rememberNextVisualConfig()
+    val primaryColor = MaterialTheme.colorScheme.primary
+    if (!config.iconFollowBorder) return primaryColor
+
+    return when (config.borderStyle) {
+        "color" -> when {
+            !config.isBorderGradient && config.borderColorSolid != 0 -> Color(config.borderColorSolid)
+            config.isBorderGradient && config.borderColorTop != 0 -> Color(config.borderColorTop)
+            config.isBorderGradient && config.borderColorLeft != 0 -> Color(config.borderColorLeft)
+            else -> primaryColor
+        }
+        "gradient" -> primaryColor
+        else -> primaryColor
     }
 }
