@@ -1080,6 +1080,7 @@ fun NextHomeTopBar(
     subtitle: String? = null,
     pillBorder: BorderStroke? = rememberNextBorder(),
     spinLogoOnClick: Boolean = false,
+    toggleIconColorOnClick: Boolean = false,
     onTitleClick: (() -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     logo: (@Composable () -> Unit)? = null,
@@ -1103,7 +1104,7 @@ fun NextHomeTopBar(
         label = "nextLogoSpin"
     )
 
-    val isTitleClickable = spinLogoOnClick || onTitleClick != null
+    val isTitleClickable = spinLogoOnClick || toggleIconColorOnClick || onTitleClick != null
 
     val context = LocalContext.current
     val prefs = remember(context) {
@@ -1119,11 +1120,11 @@ fun NextHomeTopBar(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() }
                     ) {
-                        if (spinLogoOnClick) {
-                            if (!isSpinning) {
-                                isSpinning = true
-                                rotationTarget += 360f * 6
-                            }
+                        if (spinLogoOnClick && !isSpinning) {
+                            isSpinning = true
+                            rotationTarget += 360f * 6
+                        }
+                        if (toggleIconColorOnClick) {
                             prefs.edit()
                                 .putBoolean("icon_follow_border", !config.iconFollowBorder)
                                 .apply()
@@ -1319,11 +1320,47 @@ fun FELogoDual(
     modifier: Modifier = Modifier.size(44.dp),
     border: BorderStroke? = rememberNextBorder()
 ) {
-    val config = rememberNextVisualConfig()
-    if (config.iconFollowBorder) {
-        FELogo(modifier = modifier, border = border)
-    } else {
-        FELogoClassic(modifier = modifier)
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    }
+    var useBorderLogo by remember {
+        mutableStateOf(prefs.getBoolean("fe_logo_dual_themed", false))
+    }
+
+    var isSpinning by remember { mutableStateOf(false) }
+    var rotationTarget by remember { mutableStateOf(0f) }
+    val rotation by animateFloatAsState(
+        targetValue = rotationTarget,
+        animationSpec = tween(
+            durationMillis = 1400,
+            easing = FastOutSlowInEasing
+        ),
+        finishedListener = { isSpinning = false },
+        label = "feLogoDualSpin"
+    )
+
+    Box(
+        modifier = modifier
+            .graphicsLayer { rotationZ = rotation }
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            ) {
+                if (!isSpinning) {
+                    isSpinning = true
+                    rotationTarget += 360f * 6
+                }
+                val next = !useBorderLogo
+                useBorderLogo = next
+                prefs.edit().putBoolean("fe_logo_dual_themed", next).apply()
+            }
+    ) {
+        if (useBorderLogo) {
+            FELogo(modifier = Modifier.matchParentSize(), border = border)
+        } else {
+            FELogoClassic(modifier = Modifier.matchParentSize())
+        }
     }
 }
 

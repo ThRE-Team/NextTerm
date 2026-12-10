@@ -426,6 +426,7 @@ private fun MainLauncherTopBar(
         subtitle = versionSubtitle.ifEmpty { null },
         pillBorder = pillBorder,
         spinLogoOnClick = true,
+        toggleIconColorOnClick = true,
         logo = {
             FELogo()
         },
