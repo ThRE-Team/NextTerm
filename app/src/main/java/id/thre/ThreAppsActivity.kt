@@ -149,6 +149,7 @@ import id.thre.ui.EnjoyCustomizationSection
 import id.thre.ui.EnjoyTheme
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
+import id.thre.ui.NextHomeTopBar
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
 import java.io.File
@@ -409,12 +410,6 @@ private fun MainLauncherTopBar(
     val scope = rememberCoroutineScope()
     val config = rememberNextVisualConfig()
 
-    val pillColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity)
-    val pillContentColor = if (config.hasCustomBg) {
-        Color.White
-    } else {
-        contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
-    }
     val effectiveMenuBorder = pillBorder ?: BorderStroke(
         1.dp,
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
@@ -424,190 +419,140 @@ private fun MainLauncherTopBar(
         if (id != 0) id else android.R.drawable.sym_def_app_icon
     }
 
-    TopAppBar(
-        title = {
-            val density = LocalDensity.current
-            var textBlockHeightDp by remember { mutableStateOf(36.dp) }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(id = logoResId),
-                    contentDescription = "NextTerm Logo",
-                    modifier = Modifier
-                        .padding(end = 10.dp)
-                        .size(textBlockHeightDp)
-                )
-                Column(
-                    modifier = Modifier.onSizeChanged { size ->
-                        if (size.height > 0) {
-                            textBlockHeightDp = with(density) { size.height.toDp() }
-                        }
-                    }
-                ) {
-                    Text(
-                        text = "FE Menu",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (versionSubtitle.isNotEmpty()) {
-                        Text(
-                            text = versionSubtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (config.hasCustomBg) {
-                                Color.White.copy(alpha = 0.75f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+    NextHomeTopBar(
+        title = "FE Menu",
+        subtitle = versionSubtitle.ifEmpty { null },
+        pillBorder = pillBorder,
+        spinLogoOnClick = true, // ubah ke false jika tidak ingin logo berputar saat diklik
+        logo = {
+            Image(
+                painter = painterResource(id = logoResId),
+                contentDescription = "NextTerm Logo"
+            )
         },
         actions = {
-            Surface(
-                shape = CircleShape,
-                color = pillColor,
-                contentColor = pillContentColor,
-                border = pillBorder,
-                modifier = Modifier.padding(end = 8.dp)
+            IconButton(
+                onClick = onMinimizeClick,
+                modifier = Modifier.size(38.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 2.dp)
+                Icon(
+                    imageVector = Icons.Filled.Remove,
+                    contentDescription = "Minimize",
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            var showRebootMenu by remember { mutableStateOf(false) }
+            var pendingReboot by remember { mutableStateOf<Pair<String, String?>?>(null) }
+            Box {
+                IconButton(
+                    onClick = { showRebootMenu = true },
+                    modifier = Modifier.size(38.dp)
                 ) {
-                    IconButton(
-                        onClick = onMinimizeClick,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Remove,
-                            contentDescription = "Minimize",
-                            modifier = Modifier.size(20.dp)
+                    Icon(
+                        imageVector = Icons.Filled.PowerSettingsNew,
+                        contentDescription = "Advanced Reboot",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = showRebootMenu,
+                    onDismissRequest = { showRebootMenu = false },
+                    shape = RoundedCornerShape(16.dp),
+                    border = effectiveMenuBorder,
+                    containerColor = if (config.hasCustomBg) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                            alpha = config.surfaceOpacity.coerceIn(0.70f, 0.96f)
                         )
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                ) {
+                    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    val rebootOptions = buildList {
+                        add("Reboot" to null)
+                        add("Soft Reboot" to "soft-reboot")
+                        @Suppress("DEPRECATION")
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && pm?.isRebootingUserspaceSupported == true) {
+                            add("Userspace Reboot" to "userspace")
+                        }
+                        add("Recovery" to "recovery")
+                        add("Bootloader" to "bootloader")
+                        add("Download" to "download")
+                        add("EDL" to "edl")
                     }
 
-                    var showRebootMenu by remember { mutableStateOf(false) }
-                    var pendingReboot by remember { mutableStateOf<Pair<String, String?>?>(null) }
-                    Box {
-                        IconButton(
-                            onClick = { showRebootMenu = true },
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.PowerSettingsNew,
-                                contentDescription = "Advanced Reboot",
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = showRebootMenu,
-                            onDismissRequest = { showRebootMenu = false },
-                            shape = RoundedCornerShape(16.dp),
-                            border = effectiveMenuBorder,
-                            containerColor = if (config.hasCustomBg) {
-                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                    alpha = config.surfaceOpacity.coerceIn(0.70f, 0.96f)
-                                )
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            }
-                        ) {
-                            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-                            val rebootOptions = buildList {
-                                add("Reboot" to null)
-                                add("Soft Reboot" to "soft-reboot")
-                                @Suppress("DEPRECATION")
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && pm?.isRebootingUserspaceSupported == true) {
-                                    add("Userspace Reboot" to "userspace")
-                                }
-                                add("Recovery" to "recovery")
-                                add("Bootloader" to "bootloader")
-                                add("Download" to "download")
-                                add("EDL" to "edl")
-                            }
-
-                            rebootOptions.forEach { (label, reason) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    },
-                                    onClick = {
-                                        showRebootMenu = false
-                                        pendingReboot = label to reason
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    pendingReboot?.let { (label, reason) ->
-                        AlertDialog(
-                            onDismissRequest = { pendingReboot = null },
-                            title = {
-                                Text(
-                                    text = "Confirm $label",
-                                    fontWeight = FontWeight.Bold
-                                )
-                            },
+                    rebootOptions.forEach { (label, reason) ->
+                        DropdownMenuItem(
                             text = {
-                                Text("Are you sure you want to proceed with $label?")
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
                             },
-                            confirmButton = {
-                                TextButton(
-                                    onClick = {
-                                        pendingReboot = null
-                                        scope.launch {
-                                            val ok = withContext(Dispatchers.IO) {
-                                                executeRootReboot(reason)
-                                            }
-                                            if (!ok) {
-                                                Toast.makeText(
-                                                    context,
-                                                    "Root access required for $label",
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
-                                        }
-                                    }
-                                ) {
-                                    Text(label, color = MaterialTheme.colorScheme.error)
-                                }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = { pendingReboot = null }) {
-                                    Text("Cancel")
-                                }
+                            onClick = {
+                                showRebootMenu = false
+                                pendingReboot = label to reason
                             }
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onCloseClick,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Close App",
-                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = Color.Transparent
-        ),
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+
+            pendingReboot?.let { (label, reason) ->
+                AlertDialog(
+                    onDismissRequest = { pendingReboot = null },
+                    title = {
+                        Text(
+                            text = "Confirm $label",
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    text = {
+                        Text("Are you sure you want to proceed with $label?")
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                pendingReboot = null
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) {
+                                        executeRootReboot(reason)
+                                    }
+                                    if (!ok) {
+                                        Toast.makeText(
+                                            context,
+                                            "Root access required for $label",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(label, color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingReboot = null }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
+
+            IconButton(
+                onClick = onCloseClick,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Close App",
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
     )
 }
 
