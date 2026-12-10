@@ -61,6 +61,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+
 val ThreAccentMint = Color(0xFF4CE0B3)
 val ThreAccentBlue = Color(0xFF8CC5E3)
 val ThreAccentOrange = Color(0xFFFB923C)
@@ -390,14 +394,23 @@ fun EnjoyTheme(
     }
 
     val visualConfig = rememberNextVisualConfig()
-    val themedColorScheme = if (visualConfig.iconFollowBorder && visualConfig.borderStyle == "color") {
-        val borderPrimary = when {
-            !visualConfig.isBorderGradient && visualConfig.borderColorSolid != 0 ->
-                Color(visualConfig.borderColorSolid)
-            visualConfig.isBorderGradient && visualConfig.borderColorTop != 0 ->
-                Color(visualConfig.borderColorTop)
-            visualConfig.isBorderGradient && visualConfig.borderColorLeft != 0 ->
-                Color(visualConfig.borderColorLeft)
+    val resolvedBorderMode = when (visualConfig.borderStyle) {
+        "accent", "gradient", "color", "disable" -> visualConfig.borderStyle
+        else -> if (visualConfig.hasCustomBg) "gradient" else "accent"
+    }
+
+    val themedColorScheme = if (visualConfig.iconFollowBorder) {
+        val borderPrimary = when (resolvedBorderMode) {
+            "color" -> when {
+                !visualConfig.isBorderGradient && visualConfig.borderColorSolid != 0 ->
+                    Color(visualConfig.borderColorSolid)
+                visualConfig.isBorderGradient && visualConfig.borderColorTop != 0 ->
+                    Color(visualConfig.borderColorTop)
+                visualConfig.isBorderGradient && visualConfig.borderColorLeft != 0 ->
+                    Color(visualConfig.borderColorLeft)
+                else -> finalColorScheme.primary
+            }
+            "gradient" -> NextGeminiPurple
             else -> finalColorScheme.primary
         }
         finalColorScheme.copy(primary = borderPrimary)
@@ -1252,4 +1265,17 @@ fun rememberNextIconColor(): Color {
         "gradient" -> primaryColor
         else -> primaryColor
     }
+}
+
+@Composable
+fun Modifier.enjoyIconBrush(border: BorderStroke? = rememberNextBorder()): Modifier {
+    val config = rememberNextVisualConfig()
+    if (!config.iconFollowBorder || border == null) return this
+
+    return this
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithContent {
+            drawContent()
+            drawRect(brush = border.brush, blendMode = BlendMode.SrcIn)
+        }
 }

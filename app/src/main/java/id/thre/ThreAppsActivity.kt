@@ -145,6 +145,7 @@ import id.thre.tuner.CpuScreen
 import id.thre.tuner.GpuScreen
 import id.thre.tuner.IoNetScreen
 import id.thre.tuner.ZramScreen
+import id.thre.ui.enjoyIconBrush
 import id.thre.ui.EnjoyCustomizationSection
 import id.thre.ui.EnjoyTheme
 import id.thre.ui.FELogo
@@ -985,7 +986,8 @@ private fun MainLauncherHomeScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Palette,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.enjoyIconBrush()
                                 )
                                 Text(
                                     text = "Theme & Appearance",
@@ -1014,7 +1016,9 @@ private fun MainLauncherHomeScreen(
                                         } else {
                                             subTint
                                         },
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .then(if (amoledEnabled) Modifier.enjoyIconBrush() else Modifier)
                                     )
                                 }
 
@@ -1261,7 +1265,9 @@ private fun EditableLauncherModuleCard(
                     imageVector = spec.icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier
+                        .size(24.dp)
+                        .enjoyIconBrush()
                 )
 
                 Text(
@@ -1298,7 +1304,9 @@ private fun EditableLauncherModuleCard(
                                 imageVector = spec.icon,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .enjoyIconBrush()
                             )
                         }
 
@@ -1344,7 +1352,9 @@ private fun EditableLauncherModuleCard(
                             imageVector = spec.icon,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier
+                                .size(26.dp)
+                                .enjoyIconBrush()
                         )
                     }
                 } else {
@@ -1352,7 +1362,9 @@ private fun EditableLauncherModuleCard(
                         imageVector = spec.icon,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier
+                            .size(26.dp)
+                            .enjoyIconBrush()
                     )
                 }
 
