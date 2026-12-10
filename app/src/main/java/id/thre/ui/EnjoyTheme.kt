@@ -48,6 +48,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.File
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.graphicsLayer
+
 val ThreAccentMint = Color(0xFF4CE0B3)
 val ThreAccentBlue = Color(0xFF8CC5E3)
 val ThreAccentOrange = Color(0xFFFB923C)
@@ -1023,6 +1030,114 @@ fun NextSearchTopBar(
         onClearClick = onClearClick,
         actions = actions,
         dropdownContent = dropdownContent,
+        scrollBehavior = scrollBehavior
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NextHomeTopBar(
+    title: String,
+    subtitle: String? = null,
+    pillBorder: BorderStroke? = rememberNextBorder(),
+    spinLogoOnClick: Boolean = false,
+    onTitleClick: (() -> Unit)? = null,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+    logo: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    val config = rememberNextVisualConfig()
+    val contentTint = if (config.hasCustomBg) Color.White else MaterialTheme.colorScheme.onSurface
+    val subTint = if (config.hasCustomBg) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val pillColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity)
+    val pillContentColor = if (config.hasCustomBg) Color.White else contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
+
+    var isSpinning by remember { mutableStateOf(false) }
+    var rotationTarget by remember { mutableStateOf(0f) }
+    val rotation by animateFloatAsState(
+        targetValue = rotationTarget,
+        animationSpec = tween(
+            durationMillis = 1400,
+            easing = FastOutSlowInEasing
+        ),
+        finishedListener = { isSpinning = false },
+        label = "nextLogoSpin"
+    )
+
+    val isTitleClickable = spinLogoOnClick || onTitleClick != null
+
+    TopAppBar(
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = if (isTitleClickable) {
+                    Modifier.clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) {
+                        if (spinLogoOnClick && !isSpinning) {
+                            isSpinning = true
+                            rotationTarget += 360f * 6
+                        }
+                        onTitleClick?.invoke()
+                    }
+                } else {
+                    Modifier
+                }
+            ) {
+                if (logo != null) {
+                    Box(
+                        modifier = if (spinLogoOnClick) {
+                            Modifier.graphicsLayer { rotationZ = rotation }
+                        } else {
+                            Modifier
+                        }
+                    ) {
+                        logo()
+                    }
+                    Spacer(Modifier.width(10.dp))
+                }
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
+                        color = contentTint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = subTint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        },
+        actions = {
+            Surface(
+                shape = CircleShape,
+                color = pillColor,
+                contentColor = pillContentColor,
+                border = pillBorder,
+                modifier = Modifier.padding(end = 8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 2.dp),
+                    content = actions
+                )
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent
+        ),
+        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior
     )
 }
