@@ -147,6 +147,7 @@ import id.thre.tuner.IoNetScreen
 import id.thre.tuner.ZramScreen
 import id.thre.ui.EnjoyCustomizationSection
 import id.thre.ui.EnjoyTheme
+import id.thre.ui.FELogo
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
 import id.thre.ui.NextHomeTopBar
@@ -423,12 +424,9 @@ private fun MainLauncherTopBar(
         title = "FE Menu",
         subtitle = versionSubtitle.ifEmpty { null },
         pillBorder = pillBorder,
-        spinLogoOnClick = true, // ubah ke false jika tidak ingin logo berputar saat diklik
+        spinLogoOnClick = true,
         logo = {
-            Image(
-                painter = painterResource(id = logoResId),
-                contentDescription = "NextTerm Logo"
-            )
+            FELogo()
         },
         actions = {
             IconButton(

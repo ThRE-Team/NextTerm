@@ -55,6 +55,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.graphicsLayer
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+
 val ThreAccentMint = Color(0xFF4CE0B3)
 val ThreAccentBlue = Color(0xFF8CC5E3)
 val ThreAccentOrange = Color(0xFFFB923C)
@@ -1140,4 +1146,66 @@ fun NextHomeTopBar(
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior
     )
+}
+
+@Composable
+fun FELogo(
+    modifier: Modifier = Modifier.size(44.dp),
+    border: BorderStroke? = rememberNextBorder()
+) {
+    val config = rememberNextVisualConfig()
+    val cardBgColor = if (config.hasCustomBg) {
+        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+    val accentColor = MaterialTheme.colorScheme.primary
+    val borderBrush = border?.brush ?: SolidColor(accentColor.copy(alpha = 0.6f))
+
+    Canvas(modifier = modifier) {
+        val s = size.minDimension / 154f
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        fun px(x: Float) = (x - 120f) * s + cx
+        fun py(y: Float) = (y - 120f) * s + cy
+        fun pt(x: Float, y: Float) = Offset(px(x), py(y))
+
+        // 1. Outer Hex-Shield Frame (Bg + Border)
+        val hexPath = Path().apply {
+            moveTo(px(120f), py(48f))
+            lineTo(px(180f), py(82f))
+            lineTo(px(180f), py(158f))
+            lineTo(px(120f), py(192f))
+            lineTo(px(60f), py(158f))
+            lineTo(px(60f), py(82f))
+            close()
+        }
+        drawPath(path = hexPath, color = cardBgColor)
+        drawPath(
+            path = hexPath,
+            brush = borderBrush,
+            style = Stroke(width = 6f * s, join = StrokeJoin.Round)
+        )
+
+        // 2. Inner Split Divider
+        drawLine(
+            color = accentColor.copy(alpha = 0.30f),
+            start = pt(125f, 72f),
+            end = pt(125f, 168f),
+            strokeWidth = 3.5f * s
+        )
+
+        // 3. Left Pane: Root Hash '#'
+        val hashStroke = 6f * s
+        drawLine(accentColor, pt(88f, 94f), pt(82f, 146f), hashStroke, StrokeCap.Round)
+        drawLine(accentColor, pt(106f, 94f), pt(100f, 146f), hashStroke, StrokeCap.Round)
+        drawLine(accentColor, pt(74f, 112f), pt(114f, 112f), hashStroke, StrokeCap.Round)
+        drawLine(accentColor, pt(72f, 128f), pt(112f, 128f), hashStroke, StrokeCap.Round)
+
+        // 4. Right Pane: 3 Layered Stack Bars
+        val barStroke = 5.5f * s
+        drawLine(accentColor, pt(137f, 98f), pt(164f, 98f), barStroke, StrokeCap.Round)
+        drawLine(accentColor.copy(alpha = 0.80f), pt(137f, 120f), pt(164f, 120f), barStroke, StrokeCap.Round)
+        drawLine(accentColor, pt(137f, 142f), pt(155f, 142f), barStroke, StrokeCap.Round)
+    }
 }
