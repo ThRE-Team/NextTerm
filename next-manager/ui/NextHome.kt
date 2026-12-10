@@ -92,8 +92,10 @@ import com.rifsxd.ksunext.ui.util.restartActivity
 import com.rifsxd.ksunext.ui.util.rootAvailable
 import com.rifsxd.ksunext.ui.viewmodel.ModuleViewModel
 import id.thre.ui.EnjoyTheme
+import id.thre.ui.FELogoDual
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
+import id.thre.ui.NextHomeTopBar
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
 import kotlinx.coroutines.Dispatchers
@@ -229,22 +231,78 @@ fun NextHomeScreen(navigator: DestinationsNavigator) {
                 containerColor = if (config.hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.background,
                 topBar = {
                     NextHomeTopBar(
-                        versionSubtitle = managerVersionSubtitle,
-                        ksuVersion = ksuVersion,
+                        title = "N-Manager",
+                        subtitle = managerVersionSubtitle.ifEmpty { null },
                         pillBorder = cardBorder,
-                        onInstallClick = {
-                            navigator.navigate(InstallScreenDestination)
-                        },
-                        onSettingsClick = {
-                            navigator.navigate(SettingScreenDestination) {
-                                popUpTo(NavGraphs.root.startRoute) {
-                                    saveState = true
+                        spinLogoOnClick = true,
+                        logo = { FELogoDual() },
+                        actions = {
+                            IconButton(
+                                onClick = {
+                                    navigator.navigate(SettingScreenDestination) {
+                                        popUpTo(NavGraphs.root.startRoute) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
+                                    contentDescription = stringResource(id = R.string.settings),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            if (ksuVersion != null) {
+                                IconButton(
+                                    onClick = {
+                                        navigator.navigate(InstallScreenDestination)
+                                    },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Archive,
+                                        contentDescription = stringResource(id = R.string.install),
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
-                                launchSingleTop = true
-                                restoreState = true
+
+                                var showDropdown by remember { mutableStateOf(false) }
+                                Box {
+                                    IconButton(
+                                        onClick = { showDropdown = true },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.PowerSettingsNew,
+                                            contentDescription = stringResource(id = R.string.reboot),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+
+                                    DropdownMenu(
+                                        expanded = showDropdown,
+                                        onDismissRequest = { showDropdown = false }
+                                    ) {
+                                        RebootDropdownItem(id = R.string.reboot)
+                                        RebootDropdownItem(id = R.string.reboot_userspace, reason = "soft-reboot")
+
+                                        val pm = LocalContext.current.getSystemService(Context.POWER_SERVICE) as PowerManager?
+                                        @Suppress("DEPRECATION")
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && pm?.isRebootingUserspaceSupported == true) {
+                                            RebootDropdownItem(id = R.string.reboot_userspace, reason = "userspace")
+                                        }
+                                        RebootDropdownItem(id = R.string.reboot_recovery, reason = "recovery")
+                                        RebootDropdownItem(id = R.string.reboot_bootloader, reason = "bootloader")
+                                        RebootDropdownItem(id = R.string.reboot_download, reason = "download")
+                                        RebootDropdownItem(id = R.string.reboot_edl, reason = "edl")
+                                    }
+                                }
                             }
                         }
-                        //scrollBehavior = scrollBehavior
                     )
                 },
                 contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
@@ -503,154 +561,6 @@ fun NextHomeScreen(navigator: DestinationsNavigator) {
             }
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NextHomeTopBar(
-    versionSubtitle: String,
-    ksuVersion: Int?,
-    pillBorder: BorderStroke?,
-    onInstallClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior? = null
-) {
-    val config = rememberNextVisualConfig()
-    val pillContentColor = if (config.hasCustomBg) Color.White else contentColorFor(MaterialTheme.colorScheme.surfaceContainer)
-    var isSpinning by remember { mutableStateOf(false) }
-    var rotationTarget by remember { mutableStateOf(0f) }
-    val rotation by animateFloatAsState(
-        targetValue = rotationTarget,
-        animationSpec = tween(
-            durationMillis = 1400,
-            easing = FastOutSlowInEasing
-        ),
-        finishedListener = {
-            isSpinning = false
-        },
-        label = "nextLogoSpin"
-    )
-
-    TopAppBar(
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() }
-                ) {
-                    if (!isSpinning) {
-                        isSpinning = true
-                        rotationTarget += 360f * 6
-                    }
-                }
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_thre_logo),
-                    contentDescription = null,
-                    tint = Color.Unspecified,
-                    modifier = Modifier.graphicsLayer {
-                        rotationZ = rotation
-                    }
-                )
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = "N-Manager",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (versionSubtitle.isNotEmpty()) {
-                        Text(
-                            text = versionSubtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        },
-        actions = {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity),
-                contentColor = pillContentColor,
-                border = pillBorder,
-                modifier = Modifier.padding(end = 8.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 2.dp)
-                ) {
-                    IconButton(
-                        onClick = onSettingsClick,
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Settings,
-                            contentDescription = stringResource(id = R.string.settings),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    if (ksuVersion != null) {
-                        IconButton(
-                            onClick = onInstallClick,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Archive,
-                                contentDescription = stringResource(id = R.string.install),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        var showDropdown by remember { mutableStateOf(false) }
-                        Box {
-                            IconButton(
-                                onClick = { showDropdown = true },
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.PowerSettingsNew,
-                                    contentDescription = stringResource(id = R.string.reboot),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-
-                            DropdownMenu(
-                                expanded = showDropdown,
-                                onDismissRequest = { showDropdown = false }
-                            ) {
-                                RebootDropdownItem(id = R.string.reboot)
-                                RebootDropdownItem(id = R.string.reboot_userspace, reason = "soft-reboot")
-
-                                val pm = LocalContext.current.getSystemService(Context.POWER_SERVICE) as PowerManager?
-                                @Suppress("DEPRECATION")
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && pm?.isRebootingUserspaceSupported == true) {
-                                    RebootDropdownItem(id = R.string.reboot_userspace, reason = "userspace")
-                                }
-                                RebootDropdownItem(id = R.string.reboot_recovery, reason = "recovery")
-                                RebootDropdownItem(id = R.string.reboot_bootloader, reason = "bootloader")
-                                RebootDropdownItem(id = R.string.reboot_download, reason = "download")
-                                RebootDropdownItem(id = R.string.reboot_edl, reason = "edl")
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = Color.Transparent
-        ),
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-        //scrollBehavior = scrollBehavior
-    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
