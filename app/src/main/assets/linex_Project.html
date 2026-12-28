@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>New Tab</title>
+  <style>
+    :root {
+      --bg-color: #0b1218;
+      --bg-glow-1: rgba(140, 197, 227, 0.12);
+      --bg-glow-2: rgba(76, 224, 179, 0.10);
+      --card-bg: rgba(19, 28, 36, 0.58);
+      --card-bg-active: rgba(140, 197, 227, 0.14);
+      --card-border: rgba(255, 255, 255, 0.10);
+      --card-border-hover: rgba(140, 197, 227, 0.45);
+      --icon-bg: rgba(140, 197, 227, 0.14);
+      --text-primary: #e6edf7;
+      --text-secondary: #b8c4d0;
+      --text-muted: rgba(184, 196, 208, 0.55);
+      --accent-color: #8cc5e3;
+      --accent-mint: #4ce0b3;
+      --accent-glow: rgba(140, 197, 227, 0.25);
+      --title-gradient: linear-gradient(135deg, #e6edf7 25%, #8cc5e3 100%);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg-color: #f5f8fb;
+        --bg-glow-1: rgba(29, 94, 128, 0.08);
+        --bg-glow-2: rgba(15, 118, 110, 0.08);
+        --card-bg: rgba(234, 240, 246, 0.78);
+        --card-bg-active: rgba(29, 94, 128, 0.12);
+        --card-border: rgba(16, 24, 32, 0.10);
+        --card-border-hover: rgba(29, 94, 128, 0.40);
+        --icon-bg: rgba(29, 94, 128, 0.12);
+        --text-primary: #101820;
+        --text-secondary: #475569;
+        --text-muted: rgba(71, 85, 105, 0.65);
+        --accent-color: #1d5e80;
+        --accent-mint: #0f766e;
+        --accent-glow: rgba(29, 94, 128, 0.18);
+        --title-gradient: linear-gradient(135deg, #101820 25%, #1d5e80 100%);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html,
+    body {
+      background-color: transparent;
+      color: var(--text-primary);
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    body {
+      background-image:
+        radial-gradient(circle at 15% 20%, var(--bg-glow-1) 0%, transparent 45%),
+        radial-gradient(circle at 85% 80%, var(--bg-glow-2) 0%, transparent 45%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+      animation: fadeIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .logo-area {
+      margin-bottom: 32px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .logo-title {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: var(--title-gradient);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .logo-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .shortcuts-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 30px;
+    }
+
+    .shortcut-item {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 14px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-decoration: none;
+      color: var(--text-primary);
+      -webkit-tap-highlight-color: transparent;
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .shortcut-item:active {
+      transform: scale(0.93);
+      background: var(--card-bg-active);
+      border-color: var(--card-border-hover);
+      box-shadow: 0 0 18px var(--accent-glow);
+    }
+
+    @media (hover: hover) {
+      .shortcut-item:hover {
+        background: var(--card-bg-active);
+        border-color: var(--card-border-hover);
+        box-shadow: 0 0 18px var(--accent-glow);
+      }
+    }
+
+    .shortcut-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      background: var(--icon-bg);
+      color: var(--accent-color);
+    }
+
+    .shortcut-name {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
+
+    .footer-quote {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+      margin-top: 8px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="logo-area">
+      <h1 class="logo-title">ResQ Browser</h1>
+      <div class="logo-subtitle">Lightning Fast &amp; Lightweight</div>
+    </div>
+
+    <nav class="shortcuts-grid" aria-label="Quick Access Shortcuts">
+      <a href="https://www.google.com" class="shortcut-item">
+        <div class="shortcut-icon">G</div>
+        <span class="shortcut-name">Google</span>
+      </a>
+      <a href="https://github.com" class="shortcut-item">
+        <div class="shortcut-icon">GH</div>
+        <span class="shortcut-name">GitHub</span>
+      </a>
+      <a href="https://www.youtube.com" class="shortcut-item">
+        <div class="shortcut-icon">YT</div>
+        <span class="shortcut-name">YouTube</span>
+      </a>
+      <a href="https://www.wikipedia.org" class="shortcut-item">
+        <div class="shortcut-icon">W</div>
+        <span class="shortcut-name">Wiki</span>
+      </a>
+    </nav>
+
+    <div class="footer-quote">Enjoy Your Life...</div>
+  </main>
+</body>
+</html>

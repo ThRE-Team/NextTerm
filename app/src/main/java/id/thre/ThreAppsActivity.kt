@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.FormatAlignCenter
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -127,6 +128,7 @@ import androidx.core.content.edit
 import id.thre.apps.AdbFastbootScreen
 import id.thre.apps.Aria2cScreen
 import id.thre.apps.BatteryTunerScreen
+import id.thre.apps.BrowserScreen
 import id.thre.apps.DevOptionsScreen
 import id.thre.apps.EditTextScreen
 import id.thre.apps.FEScreen
@@ -168,6 +170,7 @@ private enum class LauncherRoute {
     EDITOR,
     FILE_MANAGER,
     FE_BINARY,
+    BROWSER,
     CPU,
     ZRAM,
     GPU,
@@ -201,6 +204,7 @@ private val ALL_LAUNCHER_MODULES = listOf(
     LauncherModuleSpec("EDITOR", "Note", "Simple text editor", Icons.Filled.EditNote, LauncherRoute.EDITOR),
     LauncherModuleSpec("FILE_MANAGER", "File Manager", "Storage browser", Icons.Filled.FolderOpen, LauncherRoute.FILE_MANAGER),
     LauncherModuleSpec("FE_BINARY", "FE Binary", "CLI tools & script manager", Icons.Filled.Memory, LauncherRoute.FE_BINARY),
+    LauncherModuleSpec("BROWSER", "Browser", "Multi-tab web browser", Icons.Filled.Language, LauncherRoute.BROWSER),
     LauncherModuleSpec("CPU", "CPU", "Governor & freq tuner", Icons.Filled.DeveloperBoard, LauncherRoute.CPU),
     LauncherModuleSpec("ZRAM", "zRAM", "Swap size & compression", Icons.Filled.SdStorage, LauncherRoute.ZRAM),
     LauncherModuleSpec("GPU", "GPU", "Clock, gov & power level", Icons.Filled.GraphicEq, LauncherRoute.GPU),
@@ -273,6 +277,12 @@ class Activity : ComponentActivity() {
 
                     LauncherRoute.FE_BINARY -> {
                         FEScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.BROWSER -> {
+                        BrowserScreen(
                             onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
