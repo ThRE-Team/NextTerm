@@ -160,6 +160,7 @@ private enum class LauncherRoute {
     EDITOR,
     FILE_MANAGER,
     FE_BINARY,
+    BROWSER,
     CPU,
     ZRAM,
     GPU,
@@ -191,6 +192,7 @@ private val ALL_LAUNCHER_MODULES = listOf(
     LauncherModuleSpec("EDITOR", "Note", "Simple text editor", Icons.Filled.EditNote, LauncherRoute.EDITOR),
     LauncherModuleSpec("FILE_MANAGER", "File Manager", "Storage browser", Icons.Filled.FolderOpen, LauncherRoute.FILE_MANAGER),
     LauncherModuleSpec("FE_BINARY", "FE Binary", "CLI tools & script manager", Icons.Filled.Memory, LauncherRoute.FE_BINARY),
+    LauncherModuleSpec("BROWSER", "Browser", "Multi-tab web browser", Icons.Filled.Language, LauncherRoute.BROWSER),
     LauncherModuleSpec("CPU", "CPU", "Governor & freq tuner", Icons.Filled.DeveloperBoard, LauncherRoute.CPU),
     LauncherModuleSpec("ZRAM", "zRAM", "Swap size & compression", Icons.Filled.SdStorage, LauncherRoute.ZRAM),
     LauncherModuleSpec("GPU", "GPU", "Clock, gov & power level", Icons.Filled.GraphicEq, LauncherRoute.GPU),
@@ -261,6 +263,12 @@ class Activity : ComponentActivity() {
 
                     LauncherRoute.FE_BINARY -> {
                         FEScreen(
+                            onBack = { currentRoute = LauncherRoute.HOME }
+                        )
+                    }
+
+                    LauncherRoute.BROWSER -> {
+                        BrowserScreen(
                             onBack = { currentRoute = LauncherRoute.HOME }
                         )
                     }
