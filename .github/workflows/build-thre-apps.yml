@@ -2,7 +2,7 @@ name: Build N-Term
 
 on:
   push:
-    branches: [ dev ]
+    branches: [ exp ]
     tags: [ '*' ]
     paths:
       - 'app/**'

@@ -14,7 +14,7 @@ on:
       ksu_branch:
         description: 'Branch / Tag KernelSU-Next (dev, v3.4.0, next)'
         required: true
-        default: 'v3.4.2-HG'
+        default: 'dev'
       include_lkm:
         description: 'Add Driver LKM'
         required: false

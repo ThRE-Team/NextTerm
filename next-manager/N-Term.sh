@@ -157,7 +157,7 @@ content = content.replace(
     "stringResource(R.string.aaa_issue_report_telegram_link)"
 )
 
-# 3. Ubah aksi klik pada StatusCard (mendukung .clickable maupun onClick = di combinedClickable)
+# 3. Ubah aksi klik pada StatusCard (mendukung .clickable, .then, maupun onClick = di combinedClickable)
 new_click_body = """{
                     if (ksuVersionParam != null) {
                         runCatching {
@@ -188,9 +188,18 @@ pattern_combined_upstream = re.compile(
     re.DOTALL
 )
 
+# Pola 3: .then(if (ksuVersionParam == null) Modifier.clickable { onClickInstall() } else Modifier)
+pattern_then_clickable = re.compile(
+    r'\.then\s*\(\s*if\s*\(\s*ksuVersionParam\s*==\s*null\s*\)\s*Modifier\.clickable\s*\{\s*onClickInstall\(\)\s*\}\s*else\s*Modifier\s*\)',
+    re.DOTALL
+)
+
 if pattern_clickable.search(content):
     content = pattern_clickable.sub(f".clickable {new_click_body}", content, count=1)
     print("StatusCard .clickable di Home.kt berhasil di-patch -> id.thre.Activity!")
+elif pattern_then_clickable.search(content):
+    content = pattern_then_clickable.sub(f".clickable {new_click_body}", content, count=1)
+    print("StatusCard .then(Modifier.clickable) di Home.kt berhasil di-patch -> id.thre.Activity!")
 elif pattern_combined_old.search(content):
     content = pattern_combined_old.sub(f"onClick = {new_click_body}", content, count=1)
     print("StatusCard onClick (dari patch Term lama) berhasil di-patch -> id.thre.Activity!")
@@ -228,7 +237,8 @@ EOF
 fi
 
 # 8.5. Patch 9 Screen (import + redirect ke Next*Screen saat isNextHomeStyle() aktif)
-SCREEN_DIR="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/screen"
+# Disable N-Manager UI
+# SCREEN_DIR="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/screen"
 if [ -d "$SCREEN_DIR" ]; then
     echo "Patching N-Screen imports & redirects..."
     python3 - << 'EOF'
