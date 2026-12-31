@@ -302,6 +302,78 @@ for filename, orig_fn, next_fn, pass_vm in targets:
 EOF
 fi
 
+# 8.5.1. Patch 5 Sub-Layout Screen (auto-detect Next*.kt -> import + redirect saat isNextHomeStyle() aktif)
+if [ -d "$SCREEN_DIR" ]; then
+    echo "Patching 5 N-Screen sub-layout imports & redirects..."
+    SCREEN_DIR="$SCREEN_DIR" python3 - << 'EOF'
+from pathlib import Path
+import os
+import re
+
+screen_dir = Path(os.environ["SCREEN_DIR"])
+
+targets = [
+    ("Customization.kt", "NextCustomizationScreen.kt", "CustomizationScreen", "NextCustomizationScreen"),
+    ("Install.kt",       "NextInstallScreen.kt",       "InstallScreen",       "NextInstallScreen"),
+    ("MetaModule.kt",    "NextMetaModuleScreen.kt",    "MetaModuleScreen",    "NextMetaModuleScreen"),
+    ("ModuleRepo.kt",    "NextModuleRepoScreen.kt",    "ModuleRepoScreen",    "NextModuleRepoScreen"),
+    ("SuLog.kt",         "NextSuLogScreen.kt",         "SulogScreen",         "NextSulogScreen"),
+]
+
+for filename, next_file, orig_fn, next_fn in targets:
+    next_path = screen_dir / next_file
+    if not next_path.exists():
+        print(f"Skip: {next_file} tidak ditemukan, melewati patch {filename}...")
+        continue
+
+    file_path = screen_dir / filename
+    if not file_path.exists():
+        print(f"Warning: {filename} tidak ditemukan, melewati...")
+        continue
+
+    content = file_path.read_text(encoding="utf-8")
+
+    if "isNextHomeStyle()" in content:
+        print(f"Skip: {filename} sudah di-patch.")
+        continue
+
+    # 1. Tambahkan import (SuLog.kt berbeda package sehingga perlu import NextSulogScreen)
+    extra_imports = "import id.thre.ui.isNextHomeStyle\n"
+    if filename == "SuLog.kt":
+        extra_imports = (
+            "import com.rifsxd.ksunext.ui.screen.NextSulogScreen\n"
+            + extra_imports
+        )
+
+    content, imp_count = re.subn(
+        r"((?:^import [^\n]+\n)+)",
+        r"\1" + extra_imports,
+        content,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    if imp_count == 0:
+        raise RuntimeError(f"Blok import tidak ditemukan di {filename}")
+
+    # 2. Sisipkan redirect di awal fungsi *Screen(navigator: DestinationsNavigator)
+    redirect_block = (
+        f"    if (isNextHomeStyle()) {{\n"
+        f"        {next_fn}(navigator)\n"
+        f"        return\n"
+        f"    }}\n"
+    )
+    fn_pattern = re.compile(
+        rf"(fun\s+{orig_fn}\s*\(\s*navigator\s*:\s*DestinationsNavigator\s*\)\s*\{{\s*\n)"
+    )
+    content, fn_count = fn_pattern.subn(r"\1" + redirect_block, content, count=1)
+    if fn_count == 0:
+        raise RuntimeError(f"Fungsi {orig_fn} tidak ditemukan di {filename}")
+
+    file_path.write_text(content, encoding="utf-8")
+    print(f"Patched {filename} -> {next_fn}")
+EOF
+fi
+
 # 8.6. Patch MainActivity.kt (Fix Wallpaper BG: import Color & Scaffold containerColor = Color.Transparent)
 MAIN_ACTIVITY_KT="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/MainActivity.kt"
 if [ -f "$MAIN_ACTIVITY_KT" ]; then

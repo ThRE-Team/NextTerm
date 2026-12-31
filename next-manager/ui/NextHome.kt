@@ -1,6 +1,5 @@
 /*
  * NextHomeScreen - KernelSU Next Home concept integrated with EnjoyTheme
- * Place in: term-repo/next-manager/ui/NextScreen.kt
  */
 package com.rifsxd.ksunext.ui.screen
 

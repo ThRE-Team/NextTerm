@@ -1,6 +1,5 @@
 /*
  * NextSettingScreen - KernelSU Next Settings concept integrated with EnjoyTheme
- * Place in: term-repo/next-manager/ui/NextSettingsScreen.kt
  */
 package com.rifsxd.ksunext.ui.screen
 

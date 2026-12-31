@@ -1,6 +1,5 @@
 /*
  * NextSuperUserScreen - KernelSU Next SuperUser concept integrated with EnjoyTheme
- * Place in: term-repo/next-manager/ui/NextSuperUserScreen.kt
  */
 package com.rifsxd.ksunext.ui.screen
 
@@ -53,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -231,17 +231,31 @@ fun NextSuperUserScreen(
                     )
                 ) {
                     val apps = viewModel.appList.filter { it.displayIdentifier != ksuApp.packageName }
-                    itemsIndexed(
-                        apps,
-                        key = { _, app -> app.displayIdentifier + app.uid }
-                    ) { index, app ->
-                        NextAppItem(
-                            app = app,
-                            shape = stackShape(index, apps.size),
-                            config = config,
-                            border = border
-                        ) {
-                            navigator.navigate(AppProfileScreenDestination(app))
+                    if (apps.isEmpty() && !viewModel.isRefreshing) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillParentMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.superuser_empty),
+                                    color = if (config.hasCustomBg) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else {
+                        itemsIndexed(
+                            apps,
+                            key = { _, app -> app.displayIdentifier + app.uid }
+                        ) { index, app ->
+                            NextAppItem(
+                                app = app,
+                                shape = stackShape(index, apps.size),
+                                config = config,
+                                border = border
+                            ) {
+                                navigator.navigate(AppProfileScreenDestination(app))
+                            }
                         }
                     }
                 }
