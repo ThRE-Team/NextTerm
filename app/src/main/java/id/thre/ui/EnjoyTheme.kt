@@ -41,9 +41,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -112,7 +114,8 @@ data class NextVisualConfig(
     val themeMode: String = "SYSTEM",
     val isDarkTheme: Boolean = false,
     val seedColor: Int? = null,
-    val paletteStyle: String = "TonalSpot"
+    val paletteStyle: String = "TonalSpot",
+    val uiScale: Float = 1f
 )
 
 /**
@@ -222,13 +225,19 @@ private fun Color.enjoyBlend(other: Color, ratio: Float): Color {
 
 private fun ColorScheme.toEnjoyAmoled(): ColorScheme = copy(
     background = Color.Black,
-    surface = Color.Black,
-    surfaceVariant = surfaceVariant.enjoyBlend(Color.Black, 0.6f),
-    surfaceContainer = surfaceContainer.enjoyBlend(Color.Black, 0.6f),
-    surfaceContainerLow = surfaceContainerLow.enjoyBlend(Color.Black, 0.6f),
-    surfaceContainerLowest = surfaceContainerLowest.enjoyBlend(Color.Black, 0.6f),
-    surfaceContainerHigh = surfaceContainerHigh.enjoyBlend(Color.Black, 0.6f),
-    surfaceContainerHighest = surfaceContainerHighest.enjoyBlend(Color.Black, 0.6f)
+    surface = surface.enjoyBlend(Color.Black, 0.5f),
+    surfaceVariant = surfaceVariant.enjoyBlend(Color.Black, 0.5f),
+    surfaceDim = surfaceDim.enjoyBlend(Color.Black, 0.5f),
+    surfaceBright = surfaceBright.enjoyBlend(Color.Black, 0.5f),
+    surfaceContainerLowest = surfaceContainerLowest.enjoyBlend(Color.Black, 0.5f),
+    surfaceContainerLow = surfaceContainerLow.enjoyBlend(Color.Black, 0.5f),
+    surfaceContainer = surfaceContainer.enjoyBlend(Color.Black, 0.5f),
+    surfaceContainerHigh = surfaceContainerHigh.enjoyBlend(Color.Black, 0.5f),
+    surfaceContainerHighest = surfaceContainerHighest.enjoyBlend(Color.Black, 0.5f),
+    primaryContainer = primaryContainer.enjoyBlend(Color.Black, 0.5f),
+    secondaryContainer = secondaryContainer.enjoyBlend(Color.Black, 0.5f),
+    tertiaryContainer = tertiaryContainer.enjoyBlend(Color.Black, 0.5f),
+    errorContainer = errorContainer.enjoyBlend(Color.Black, 0.5f)
 )
 
 private val EnjoyShapes = Shapes(
@@ -290,6 +299,7 @@ fun rememberNextVisualConfig(): NextVisualConfig {
         }
         val seedColor = if (prefs.contains("theme_seed_color")) prefs.getInt("theme_seed_color", 0) else null
         val paletteStyle = prefs.getString("theme_palette_style", "TonalSpot") ?: "TonalSpot"
+        val uiScale = prefs.getFloat("theme_ui_scale", 1f).coerceIn(0.8f, 1.2f)
         val amoled = resolvedDark && prefs.getBoolean("enable_amoled", false)
 
         val bgSolid = prefs.getInt("bg_color_solid", 0)
@@ -369,7 +379,8 @@ fun rememberNextVisualConfig(): NextVisualConfig {
             themeMode = themeMode,
             isDarkTheme = resolvedDark,
             seedColor = seedColor,
-            paletteStyle = paletteStyle
+            paletteStyle = paletteStyle,
+            uiScale = uiScale
         )
     }
 
@@ -479,11 +490,21 @@ fun EnjoyTheme(
         finalColorScheme
     }
 
-    MaterialTheme(
-        colorScheme = themedColorScheme,
-        shapes = EnjoyShapes,
-        content = content
-    )
+    val density = LocalDensity.current
+    val scaledDensity = remember(density, visualConfig.uiScale) {
+        Density(
+            density = density.density * visualConfig.uiScale,
+            fontScale = density.fontScale
+        )
+    }
+
+    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+        MaterialTheme(
+            colorScheme = themedColorScheme,
+            shapes = EnjoyShapes,
+            content = content
+        )
+    }
 }
 
 @Composable

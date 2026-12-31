@@ -92,7 +92,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -1417,7 +1417,7 @@ private fun NextIssueReportCard(
                 text = stringResource(R.string.issue_report_github),
                 iconTint = iconTint,
                 textColor = contentColor,
-                outlineColor = outlineColor,
+                hasCustomBg = config.hasCustomBg,
                 border = border,
                 onClick = { uriHandler.openUri(githubIssueUrl) }
             )
@@ -1427,7 +1427,7 @@ private fun NextIssueReportCard(
                 text = stringResource(R.string.issue_report_telegram),
                 iconTint = iconTint,
                 textColor = contentColor,
-                outlineColor = outlineColor,
+                hasCustomBg = config.hasCustomBg,
                 border = border,
                 onClick = { uriHandler.openUri(telegramUrl) }
             )
@@ -1442,17 +1442,24 @@ private fun NextIssueReportLink(
     text: String,
     iconTint: Color,
     textColor: Color,
-    outlineColor: Color,
+    hasCustomBg: Boolean,
     border: BorderStroke?,
     onClick: () -> Unit
 ) {
-    OutlinedButton(
+    FilledTonalButton(
         onClick = onClick,
         modifier = Modifier
             .padding(horizontal = 24.dp)
             .heightIn(min = 48.dp),
         shapes = ButtonDefaults.shapes(),
-        border = BorderStroke(0.5.dp, outlineColor)
+        colors = if (hasCustomBg) {
+            ButtonDefaults.filledTonalButtonColors(
+                containerColor = Color.White.copy(alpha = 0.14f),
+                contentColor = textColor
+            )
+        } else {
+            ButtonDefaults.filledTonalButtonColors()
+        }
     ) {
         Icon(
             painter = icon,
