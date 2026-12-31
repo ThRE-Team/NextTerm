@@ -98,6 +98,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberTopAppBarState
@@ -928,9 +929,9 @@ private fun NextUpdateCard(
         exit = shrinkVertically() + fadeOut()
     ) {
         val updateDialog = rememberConfirmDialog(onConfirm = { uriHandler.openUri(newVersionUrl) })
-        val baseColor = MaterialTheme.colorScheme.primaryContainer
+        val baseColor = MaterialTheme.colorScheme.tertiaryContainer
         val containerColor = resolveContainerColor(baseColor, config)
-        val contentColor = if (config.hasCustomBg) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
+        val contentColor = if (config.hasCustomBg) Color.White else MaterialTheme.colorScheme.onTertiaryContainer
 
         Card(
             shape = MaterialTheme.shapes.extraLarge,
@@ -998,6 +999,22 @@ private fun NextUpdateCard(
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
 
+                    val buildTypeButtonColors = if (config.hasCustomBg) {
+                        ToggleButtonDefaults.toggleButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.12f),
+                            contentColor = Color.White,
+                            checkedContainerColor = Color.White.copy(alpha = 0.28f),
+                            checkedContentColor = Color.White
+                        )
+                    } else {
+                        ToggleButtonDefaults.toggleButtonColors(
+                            containerColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.12f),
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            checkedContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            checkedContentColor = MaterialTheme.colorScheme.tertiaryContainer
+                        )
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1011,6 +1028,7 @@ private fun NextUpdateCard(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .semantics { role = Role.RadioButton },
+                            colors = buildTypeButtonColors,
                             shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                         ) {
@@ -1023,6 +1041,7 @@ private fun NextUpdateCard(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .semantics { role = Role.RadioButton },
+                            colors = buildTypeButtonColors,
                             shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                         ) {

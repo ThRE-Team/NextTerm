@@ -106,6 +106,7 @@ import androidx.core.content.edit
 import com.rifsxd.ksunext.BuildConfig
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
+import com.rifsxd.ksunext.ui.component.CenteredListItem
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.component.AboutDialog
@@ -394,7 +395,7 @@ private fun NextSettingSwitchRow(
         border = border,
         highlighted = checked
     ) {
-        ListItem(
+        CenteredListItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .alpha(if (enabled) 1f else 0.5f)
@@ -452,7 +453,7 @@ private fun NextSettingActionRow(
     val iconTint = if (config.hasCustomBg) Color.White else rememberNextIconColor()
 
     NextSettingRowSurface(shape = shape, config = config, border = border) {
-        ListItem(
+        CenteredListItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .alpha(if (enabled) 1f else 0.5f)
@@ -1044,7 +1045,7 @@ private fun NextAppSettingsCard(
             border = border,
             highlighted = requireBiometric
         ) {
-            ListItem(
+            CenteredListItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .toggleable(
