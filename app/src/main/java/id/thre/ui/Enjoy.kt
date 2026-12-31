@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -316,6 +317,9 @@ fun EnjoyCustomizationSection() {
     var surfaceOpacity by remember {
         mutableFloatStateOf(prefs.getFloat("card_opacity", 0.75f))
     }
+    var uiScale by remember {
+        mutableFloatStateOf(prefs.getFloat("theme_ui_scale", 1.0f).coerceIn(0.8f, 1.2f))
+    }
 
     val colorPresets = remember {
         listOf(
@@ -361,6 +365,7 @@ fun EnjoyCustomizationSection() {
                 "border_color_right" -> borderColorRight = sp.getInt("border_color_right", 0)
                 "wallpaper_opacity" -> wallpaperOpacity = sp.getFloat("wallpaper_opacity", 0.60f)
                 "card_opacity" -> surfaceOpacity = sp.getFloat("card_opacity", 0.75f)
+                "theme_ui_scale" -> uiScale = sp.getFloat("theme_ui_scale", 1.0f).coerceIn(0.8f, 1.2f)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -1114,6 +1119,14 @@ fun EnjoyCustomizationSection() {
                     }
                 )
             }
+
+            EnjoyUiScaleSlider(
+                scale = uiScale,
+                onValueChange = { nextScale ->
+                    uiScale = nextScale
+                    prefs.edit { putFloat("theme_ui_scale", nextScale) }
+                }
+            )
         }
     }
 }
@@ -1374,6 +1387,53 @@ private fun EnjoyBorderThicknessSlider(
             },
             valueRange = 0.5f..3.0f,
             steps = 24,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun EnjoyUiScaleSlider(
+    scale: Float,
+    onValueChange: (Float) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.ZoomIn,
+                    contentDescription = "UI Scale",
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "UI Scale",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Text(
+                text = "${(scale * 100f).roundToInt()}%",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Slider(
+            value = scale,
+            onValueChange = { raw ->
+                val snapped = (raw * 20f).roundToInt() / 20f
+                onValueChange(snapped.coerceIn(0.8f, 1.2f))
+            },
+            valueRange = 0.8f..1.2f,
+            steps = 7,
             modifier = Modifier.fillMaxWidth()
         )
     }
