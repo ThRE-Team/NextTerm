@@ -238,25 +238,21 @@ fi
 
 # 8.5. Patch 9 Screen (import + redirect ke Next*Screen saat isNextHomeStyle() aktif)
 # Disable N-Manager UI
-# SCREEN_DIR="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/screen"
+SCREEN_DIR="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/screen"
 if [ -d "$SCREEN_DIR" ]; then
-    echo "Patching N-Screen imports & redirects..."
-    python3 - << 'EOF'
+    echo "Patching 4 N-Screen imports & redirects..."
+    SCREEN_DIR="$SCREEN_DIR" python3 - << 'EOF'
+import os
 from pathlib import Path
 import re
 
-screen_dir = Path("ksu-src/manager/app/src/main/java/com/rifsxd/ksunext/ui/screen")
+screen_dir = Path(os.environ["SCREEN_DIR"])
 
 targets = [
-    ("Customization.kt", "CustomizationScreen", "NextCustomizationScreen"),
-    ("Home.kt",          "HomeScreen",          "NextHomeScreen"),
-    ("Install.kt",       "InstallScreen",       "NextInstallScreen"),
-    ("MetaModule.kt",    "MetaModuleScreen",    "NextMetaModuleScreen"),
-    ("Module.kt",        "ModuleScreen",        "NextModuleScreen"),
-    ("ModuleRepo.kt",    "ModuleRepoScreen",    "NextModuleRepoScreen"),
-    ("Settings.kt",      "SettingScreen",       "NextSettingScreen"),
-    ("SuLog.kt",         "SulogScreen",         "NextSulogScreen"),
-    ("SuperUser.kt",     "SuperUserScreen",     "NextSuperUserScreen"),
+    ("Home.kt",      "HomeScreen",      "NextHomeScreen"),
+    ("Module.kt",    "ModuleScreen",    "NextModuleScreen"),
+    ("Settings.kt",  "SettingScreen",   "NextSettingScreen"),
+    ("SuperUser.kt", "SuperUserScreen", "NextSuperUserScreen"),
 ]
 
 for filename, orig_fn, next_fn in targets:
@@ -271,17 +267,9 @@ for filename, orig_fn, next_fn in targets:
         print(f"Skip: {filename} sudah di-patch.")
         continue
 
-    # 1. Tambahkan import (khusus SuLog.kt ikut sertakan NextSulogScreen)
-    extra_imports = "import id.thre.ui.isNextHomeStyle\n"
-    if filename == "SuLog.kt":
-        extra_imports = (
-            "import com.rifsxd.ksunext.ui.screen.NextSulogScreen\n"
-            + extra_imports
-        )
-
     content, imp_count = re.subn(
         r"((?:^import [^\n]+\n)+)",
-        r"\1" + extra_imports,
+        r"\1import id.thre.ui.isNextHomeStyle\n",
         content,
         count=1,
         flags=re.MULTILINE,
@@ -289,7 +277,6 @@ for filename, orig_fn, next_fn in targets:
     if imp_count == 0:
         raise RuntimeError(f"Blok import tidak ditemukan di {filename}")
 
-    # 2. Sisipkan redirect di awal fungsi *Screen(navigator: DestinationsNavigator)
     redirect_block = (
         f"    if (isNextHomeStyle()) {{\n"
         f"        {next_fn}(navigator)\n"

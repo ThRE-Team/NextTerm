@@ -107,7 +107,12 @@ data class NextVisualConfig(
     val borderColorLeft: Int = 0,
     val borderColorRight: Int = 0,
     // icon follow border color
-    val iconFollowBorder: Boolean = false
+    val iconFollowBorder: Boolean = false,
+    // Synced with KernelSU Next ThemeSettings (SharedPreferences "settings")
+    val themeMode: String = "SYSTEM",
+    val isDarkTheme: Boolean = false,
+    val seedColor: Int? = null,
+    val paletteStyle: String = "TonalSpot"
 )
 
 /**
@@ -205,13 +210,68 @@ private fun isDarkColorPalette(colors: List<Int>): Boolean {
     return avgLuminance < 0.55
 }
 
+private fun Color.enjoyBlend(other: Color, ratio: Float): Color {
+    val inverse = 1f - ratio
+    return Color(
+        red = red * inverse + other.red * ratio,
+        green = green * inverse + other.green * ratio,
+        blue = blue * inverse + other.blue * ratio,
+        alpha = alpha
+    )
+}
+
+private fun ColorScheme.toEnjoyAmoled(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceVariant = surfaceVariant.enjoyBlend(Color.Black, 0.6f),
+    surfaceContainer = surfaceContainer.enjoyBlend(Color.Black, 0.6f),
+    surfaceContainerLow = surfaceContainerLow.enjoyBlend(Color.Black, 0.6f),
+    surfaceContainerLowest = surfaceContainerLowest.enjoyBlend(Color.Black, 0.6f),
+    surfaceContainerHigh = surfaceContainerHigh.enjoyBlend(Color.Black, 0.6f),
+    surfaceContainerHighest = surfaceContainerHighest.enjoyBlend(Color.Black, 0.6f)
+)
+
+private val EnjoyShapes = Shapes(
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp)
+)
+
+/**
+ * Mengikuti key "theme_mode" milik ThemeSettings KernelSU Next ("SYSTEM", "LIGHT", "DARK").
+ */
+@Composable
+fun isEnjoyInDarkTheme(): Boolean {
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    }
+    var mode by remember(prefs) {
+        mutableStateOf(prefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM")
+    }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            if (key == "theme_mode") {
+                mode = sp.getString("theme_mode", "SYSTEM") ?: "SYSTEM"
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return when (mode) {
+        "LIGHT" -> false
+        "DARK" -> true
+        else -> isSystemInDarkTheme()
+    }
+}
+
 @Composable
 fun rememberNextVisualConfig(): NextVisualConfig {
     val context = LocalContext.current
     val prefs = remember(context) {
         context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     }
-    val isDark = isSystemInDarkTheme()
+    val systemDark = isSystemInDarkTheme()
 
     fun readConfig(): NextVisualConfig {
         val homeStyle = prefs.getString("home_style", "next_manager") ?: "next_manager"
@@ -222,7 +282,15 @@ fun rememberNextVisualConfig(): NextVisualConfig {
         val wVer = prefs.getLong("wallpaper_version", 0L)
         val wOpacity = prefs.getFloat("wallpaper_opacity", 0.60f).coerceIn(0f, 1f)
         val sOpacity = prefs.getFloat("card_opacity", 0.75f).coerceIn(0f, 1f)
-        val amoled = isDark && prefs.getBoolean("enable_amoled", false)
+        val themeMode = prefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM"
+        val resolvedDark = when (themeMode) {
+            "LIGHT" -> false
+            "DARK" -> true
+            else -> systemDark
+        }
+        val seedColor = if (prefs.contains("theme_seed_color")) prefs.getInt("theme_seed_color", 0) else null
+        val paletteStyle = prefs.getString("theme_palette_style", "TonalSpot") ?: "TonalSpot"
+        val amoled = resolvedDark && prefs.getBoolean("enable_amoled", false)
 
         val bgSolid = prefs.getInt("bg_color_solid", 0)
         val bgGrad = prefs.getBoolean("bg_gradient", false)
@@ -297,13 +365,17 @@ fun rememberNextVisualConfig(): NextVisualConfig {
             borderColorBottom = bcBottom,
             borderColorLeft = bcLeft,
             borderColorRight = bcRight,
-            iconFollowBorder = iconFollowBorder
+            iconFollowBorder = iconFollowBorder,
+            themeMode = themeMode,
+            isDarkTheme = resolvedDark,
+            seedColor = seedColor,
+            paletteStyle = paletteStyle
         )
     }
 
-    var config by remember(isDark) { mutableStateOf(readConfig()) }
+    var config by remember(systemDark) { mutableStateOf(readConfig()) }
 
-    DisposableEffect(prefs, isDark) {
+    DisposableEffect(prefs, systemDark) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             config = readConfig()
         }
@@ -316,38 +388,24 @@ fun rememberNextVisualConfig(): NextVisualConfig {
 
 @Composable
 fun EnjoyTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = isEnjoyInDarkTheme(),
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val prefs = remember(context) {
-        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    }
-    var amoledEnabled by remember {
-        mutableStateOf(prefs.getBoolean("enable_amoled", false))
-    }
+    val visualConfig = rememberNextVisualConfig()
+    val useAmoled = darkTheme && visualConfig.isAmoled
+    val seedColor = visualConfig.seedColor?.let { Color(it) }
 
-    DisposableEffect(prefs) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-            if (key == "enable_amoled") {
-                amoledEnabled = sp.getBoolean("enable_amoled", false)
-            }
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-
-    val useAmoled = darkTheme && amoledEnabled
     val baseColorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         darkTheme -> {
             darkColorScheme(
-                primary = Color(0xFF8CC5E3),
+                primary = seedColor ?: Color(0xFF8CC5E3),
                 onPrimary = Color(0xFF0A2536),
-                primaryContainer = Color(0xFF1F3A4D),
+                primaryContainer = seedColor?.enjoyBlend(Color(0xFF0B1218), 0.7f) ?: Color(0xFF1F3A4D),
                 onPrimaryContainer = Color(0xFFD2ECFA),
                 secondary = ThreAccentMint,
                 background = Color(0xFF0B1218),
@@ -363,9 +421,9 @@ fun EnjoyTheme(
         }
         else -> {
             lightColorScheme(
-                primary = Color(0xFF1D5E80),
+                primary = seedColor ?: Color(0xFF1D5E80),
                 onPrimary = Color.White,
-                primaryContainer = Color(0xFFD2ECFA),
+                primaryContainer = seedColor?.enjoyBlend(Color.White, 0.75f) ?: Color(0xFFD2ECFA),
                 onPrimaryContainer = Color(0xFF082230),
                 secondary = Color(0xFF0F766E),
                 background = Color(0xFFF5F8FB),
@@ -379,21 +437,24 @@ fun EnjoyTheme(
         }
     }
 
-    val finalColorScheme = if (useAmoled) {
+    val seededColorScheme = if (seedColor != null && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         baseColorScheme.copy(
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceContainerLowest = Color.Black,
-            surfaceContainerLow = Color(0xFF050709),
-            surfaceContainer = Color(0xFF0A0D10),
-            surfaceContainerHigh = Color(0xFF11161B),
-            surfaceContainerHighest = Color(0xFF171E24)
+            primary = seedColor,
+            primaryContainer = seedColor.enjoyBlend(
+                if (darkTheme) Color.Black else Color.White,
+                if (darkTheme) 0.7f else 0.75f
+            )
         )
     } else {
         baseColorScheme
     }
 
-    val visualConfig = rememberNextVisualConfig()
+    val finalColorScheme = if (useAmoled) {
+        seededColorScheme.toEnjoyAmoled()
+    } else {
+        seededColorScheme
+    }
+
     val resolvedBorderMode = when (visualConfig.borderStyle) {
         "accent", "gradient", "color", "disable" -> visualConfig.borderStyle
         else -> if (visualConfig.hasCustomBg) "gradient" else "accent"
@@ -420,6 +481,7 @@ fun EnjoyTheme(
 
     MaterialTheme(
         colorScheme = themedColorScheme,
+        shapes = EnjoyShapes,
         content = content
     )
 }
@@ -660,7 +722,7 @@ fun NextBackgroundBox(
             // (termasuk saat FLAG_SHOW_WALLPAPER aktif di belakang window)
             val scrimBase = when {
                 config.isAmoled -> Color.Black
-                isSystemInDarkTheme() -> Color(0xFF0B1218)
+                config.isDarkTheme -> Color(0xFF0B1218)
                 else -> MaterialTheme.colorScheme.background
             }
             val dimAlpha = (1f - config.wallpaperOpacity).coerceIn(0f, 1f)
