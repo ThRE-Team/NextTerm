@@ -237,7 +237,6 @@ EOF
 fi
 
 # 8.5. Patch 9 Screen (import + redirect ke Next*Screen saat isNextHomeStyle() aktif)
-# Disable N-Manager UI
 SCREEN_DIR="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/screen"
 if [ -d "$SCREEN_DIR" ]; then
     echo "Patching 4 N-Screen imports & redirects..."
@@ -249,13 +248,13 @@ import re
 screen_dir = Path(os.environ["SCREEN_DIR"])
 
 targets = [
-    ("Home.kt",      "HomeScreen",      "NextHomeScreen"),
-    ("Module.kt",    "ModuleScreen",    "NextModuleScreen"),
-    ("Settings.kt",  "SettingScreen",   "NextSettingScreen"),
-    ("SuperUser.kt", "SuperUserScreen", "NextSuperUserScreen"),
+    ("Home.kt",      "HomeScreen",      "NextHomeScreen",      False),
+    ("Module.kt",    "ModuleScreen",    "NextModuleScreen",    True),
+    ("Settings.kt",  "SettingScreen",   "NextSettingScreen",   False),
+    ("SuperUser.kt", "SuperUserScreen", "NextSuperUserScreen", True),
 ]
 
-for filename, orig_fn, next_fn in targets:
+for filename, orig_fn, next_fn, pass_vm in targets:
     file_path = screen_dir / filename
     if not file_path.exists():
         print(f"Warning: {filename} tidak ditemukan, melewati...")
@@ -277,21 +276,29 @@ for filename, orig_fn, next_fn in targets:
     if imp_count == 0:
         raise RuntimeError(f"Blok import tidak ditemukan di {filename}")
 
+    if pass_vm:
+        args = "navigator, viewModel"
+        fn_pattern = re.compile(
+            rf"(fun\s+{orig_fn}\s*\(\s*navigator\s*:\s*DestinationsNavigator\s*,\s*viewModel\s*:\s*\w+\s*\)\s*\{{\s*\n)"
+        )
+    else:
+        args = "navigator"
+        fn_pattern = re.compile(
+            rf"(fun\s+{orig_fn}\s*\(\s*navigator\s*:\s*DestinationsNavigator\s*\)\s*\{{\s*\n)"
+        )
+
     redirect_block = (
         f"    if (isNextHomeStyle()) {{\n"
-        f"        {next_fn}(navigator)\n"
+        f"        {next_fn}({args})\n"
         f"        return\n"
         f"    }}\n"
-    )
-    fn_pattern = re.compile(
-        rf"(fun\s+{orig_fn}\s*\(\s*navigator\s*:\s*DestinationsNavigator\s*\)\s*\{{\s*\n)"
     )
     content, fn_count = fn_pattern.subn(r"\1" + redirect_block, content, count=1)
     if fn_count == 0:
         raise RuntimeError(f"Fungsi {orig_fn} tidak ditemukan di {filename}")
 
     file_path.write_text(content, encoding="utf-8")
-    print(f"Patched {filename} -> {next_fn}")
+    print(f"Patched {filename} -> {next_fn}({args})")
 EOF
 fi
 

@@ -91,8 +91,10 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NextSuperUserScreen(navigator: DestinationsNavigator) {
-    val viewModel = viewModel<SuperUserViewModel>()
+fun NextSuperUserScreen(
+    navigator: DestinationsNavigator,
+    viewModel: SuperUserViewModel = viewModel()
+) {
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
@@ -111,7 +113,7 @@ fun NextSuperUserScreen(navigator: DestinationsNavigator) {
     LaunchedEffect(navigator, isTabActive) {
         if (isTabActive) {
             viewModel.search = ""
-            if (viewModel.appList.isEmpty()) {
+            if (viewModel.appList.isEmpty() && !viewModel.isRefreshing) {
                 viewModel.fetchAppList()
             }
         }

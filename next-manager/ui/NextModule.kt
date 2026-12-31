@@ -154,8 +154,10 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NextModuleScreen(navigator: DestinationsNavigator) {
-    val viewModel = viewModel<ModuleViewModel>()
+fun NextModuleScreen(
+    navigator: DestinationsNavigator,
+    viewModel: ModuleViewModel = viewModel()
+) {
     val context = LocalContext.current
     val snackBarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -172,7 +174,7 @@ fun NextModuleScreen(navigator: DestinationsNavigator) {
         viewModel.sortActionFirst = prefs.getBoolean("module_sort_action_first", false)
         viewModel.sortWebUiFirst = prefs.getBoolean("module_sort_webui_first", false)
 
-        if (viewModel.moduleList.isEmpty() || viewModel.isNeedRefresh) {
+        if (!viewModel.isRefreshing && (!viewModel.hasLoaded || viewModel.isNeedRefresh)) {
             viewModel.fetchModuleList()
         }
     }
@@ -560,7 +562,7 @@ private fun NextModuleList(
             )
         ) {
             when {
-                viewModel.moduleList.isEmpty() -> {
+                viewModel.moduleList.isEmpty() && viewModel.hasLoaded && !viewModel.isRefreshing -> {
                     item {
                         Box(
                             modifier = Modifier.fillParentMaxSize(),
@@ -588,6 +590,7 @@ private fun NextModuleList(
                         NextModuleItem(
                             navigator = navigator,
                             module = module,
+                            viewModel = viewModel,
                             shape = stackShape(index, modules.size),
                             config = config,
                             border = border,
@@ -648,6 +651,7 @@ private fun NextModuleList(
 private fun NextModuleItem(
     navigator: DestinationsNavigator,
     module: ModuleViewModel.ModuleInfo,
+    viewModel: ModuleViewModel = viewModel(),
     updateUrl: String,
     config: NextVisualConfig,
     border: BorderStroke?,
@@ -660,7 +664,6 @@ private fun NextModuleItem(
     onExpandToggle: () -> Unit,
     shape: Shape = stackShape(isFirst = true, isLast = true)
 ) {
-    val viewModel = viewModel<ModuleViewModel>()
     val haptic = LocalHapticFeedback.current
     var showMenu by remember { mutableStateOf(false) }
     var showShortcutDialog by remember { mutableStateOf(false) }
