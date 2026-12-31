@@ -12,6 +12,18 @@ import android.system.Os
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -427,6 +439,10 @@ fun NextHomeScreen(navigator: DestinationsNavigator) {
     }
 }
 
+private val NextHomeGeminiBlue = Color(0xFF4285F4)
+private val NextHomeGeminiPurple = Color(0xFF9B72CB)
+private val NextHomeGeminiPink = Color(0xFFD96570)
+
 @Composable
 private fun resolveContainerColor(baseColor: Color, config: NextVisualConfig): Color {
     return if (config.hasCustomBg) baseColor.copy(alpha = config.surfaceOpacity) else baseColor
@@ -480,16 +496,27 @@ private fun NextStatusCard(
                 if (ksuVersionParam != null) onClickTerminal() else onClickInstall()
             }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            NextGeminiSparkleIcon(
+                animate = false,
+                alpha = 0.14f,
+                modifier = Modifier
+                    .size(104.dp)
+                    .align(Alignment.TopEnd)
+                    .offset(x = 18.dp, y = (-18).dp)
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                 Surface(
                     shape = CircleShape,
                     color = iconBadgeBg,
@@ -522,6 +549,37 @@ private fun NextStatusCard(
                 )
                 if (ksuVersionParam == null) {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                } else {
+                    Surface(
+                        onClick = onClickTerminal,
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (config.hasCustomBg) {
+                            Color.White.copy(alpha = 0.12f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        border = BorderStroke(
+                            0.5.dp,
+                            NextHomeGeminiPurple.copy(alpha = 0.45f)
+                        )
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            NextGeminiSparkleIcon(
+                                animate = true,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Helium",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (config.hasCustomBg) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
             }
 
@@ -660,6 +718,7 @@ private fun NextStatusCard(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
+            }
             }
         }
     }
@@ -1409,5 +1468,61 @@ private fun NextIssueReportLink(
             style = MaterialTheme.typography.bodyLarge,
             color = textColor
         )
+    }
+}
+
+@Composable
+private fun NextGeminiSparkleIcon(
+    modifier: Modifier = Modifier,
+    animate: Boolean = false,
+    alpha: Float = 1f
+) {
+    val rotationAngle = if (animate) {
+        val infiniteTransition = rememberInfiniteTransition(label = "geminiSparkleTransition")
+        val angle by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "geminiSparkleRotation"
+        )
+        angle
+    } else {
+        0f
+    }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        val cx = w / 2f
+        val cy = h / 2f
+        val r = minOf(cx, cy) * 0.92f
+
+        val gradient = Brush.linearGradient(
+            colors = listOf(
+                NextHomeGeminiBlue.copy(alpha = alpha),
+                NextHomeGeminiPurple.copy(alpha = alpha),
+                NextHomeGeminiPink.copy(alpha = alpha)
+            ),
+            start = Offset.Zero,
+            end = Offset(w, h)
+        )
+
+        val starPath = Path().apply {
+            moveTo(cx, cy - r)
+            quadraticTo(cx, cy, cx + r, cy)
+            quadraticTo(cx, cy, cx, cy + r)
+            quadraticTo(cx, cy, cx - r, cy)
+            quadraticTo(cx, cy, cx, cy - r)
+            close()
+        }
+
+        rotate(degrees = rotationAngle, pivot = Offset(cx, cy)) {
+            drawPath(path = starPath, brush = gradient)
+        }
     }
 }
