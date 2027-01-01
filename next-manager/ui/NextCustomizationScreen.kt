@@ -70,7 +70,6 @@ import com.rifsxd.ksunext.*
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.LocalScrollState
-import com.rifsxd.ksunext.ui.MainActivity
 import com.rifsxd.ksunext.ui.component.*
 import com.rifsxd.ksunext.ui.navigation.*
 import com.rifsxd.ksunext.ui.rememberScrollConnection
@@ -280,7 +279,6 @@ fun NextCustomizationScreen(navigator: DestinationsNavigator) {
                 var enableNavBar by rememberSaveable {
                     mutableStateOf(prefs.getBoolean("enable_navbar", true))
                 }
-                val activity = LocalContext.current as? MainActivity
                 val navShape = stackShape(isLast = true)
                 Card(
                     shape = navShape,
@@ -298,7 +296,8 @@ fun NextCustomizationScreen(navigator: DestinationsNavigator) {
                         shape = navShape,
                         colors = itemColors,
                         onCheckedChange = { checked ->
-                            activity?.setNavBarEnabled(checked)
+                            prefs.edit { putBoolean("enable_navbar", checked) }
+                            navBarEnabled?.value = checked
                             enableNavBar = checked
                         }
                     )

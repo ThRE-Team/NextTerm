@@ -1397,6 +1397,7 @@ private fun EnjoyUiScaleSlider(
     scale: Float,
     onValueChange: (Float) -> Unit
 ) {
+    var sliderValue by remember(scale) { mutableFloatStateOf(scale) }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1420,17 +1421,20 @@ private fun EnjoyUiScaleSlider(
                 )
             }
             Text(
-                text = "${(scale * 100f).roundToInt()}%",
+                text = "${(sliderValue * 100f).roundToInt()}%",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold
             )
         }
         Slider(
-            value = scale,
+            value = sliderValue,
             onValueChange = { raw ->
                 val snapped = (raw * 20f).roundToInt() / 20f
-                onValueChange(snapped.coerceIn(0.8f, 1.2f))
+                sliderValue = snapped.coerceIn(0.8f, 1.2f)
+            },
+            onValueChangeFinished = {
+                onValueChange(sliderValue)
             },
             valueRange = 0.8f..1.2f,
             steps = 7,

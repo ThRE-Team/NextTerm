@@ -150,12 +150,14 @@ fun NextMetaModuleScreen(navigator: DestinationsNavigator) {
     var loadJob by remember { mutableStateOf<Job?>(null) }
     var loadVersion by remember { mutableIntStateOf(0) }
     var downloadingModuleId by remember { mutableStateOf<String?>(null) }
+    var activeDownloadId by remember { mutableStateOf<Long?>(null) }
     var expandedModuleId by rememberSaveable { mutableStateOf<String?>(null) }
     val developerOptionsEnabled = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         .getBoolean("enable_developer_options", false)
 
     val onModuleDownloaded: (Uri) -> Unit = { uri ->
         downloadingModuleId = null
+        activeDownloadId = null
         navigator.navigate(
             FlashScreenDestination(FlashIt.FlashModules(listOf(uri)))
         )
@@ -164,8 +166,10 @@ fun NextMetaModuleScreen(navigator: DestinationsNavigator) {
     if (LocalNavigationTabActive.current) {
         DownloadListener(
             context,
+            downloadId = activeDownloadId,
             onFailure = {
                 downloadingModuleId = null
+                activeDownloadId = null
             },
             onDownloaded = onModuleDownloaded
         )
@@ -398,7 +402,8 @@ fun NextMetaModuleScreen(navigator: DestinationsNavigator) {
                                                     context,
                                                     selectedModule.downloadUrl,
                                                     fileName,
-                                                    context.getString(R.string.repo_download_progress, selectedModule.name)
+                                                    context.getString(R.string.repo_download_progress, selectedModule.name),
+                                                    onDownloadStarted = { activeDownloadId = it }
                                                 )
                                             } catch (e: Exception) {
                                                 snackBarHost.showSnackbar(
