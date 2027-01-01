@@ -374,6 +374,108 @@ for filename, next_file, orig_fn, next_fn in targets:
 EOF
 fi
 
+# 8.5.2. Patch 5 Screen Part 3 (auto-detect Next*Screen saat isNextHomeStyle() aktif)
+SCREEN_DIR="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/screen"
+if [ -d "$SCREEN_DIR" ]; then
+    echo "Patching Part 3 N-Screen imports & redirects..."
+    SCREEN_DIR="$SCREEN_DIR" python3 - << 'EOF'
+import os
+import re
+
+screen_dir = os.environ["SCREEN_DIR"]
+
+targets = [
+    (
+        "BackupRestore.kt",
+        "NextBackupRestoreScreen.kt",
+        "BackupRestoreScreen",
+        "NextBackupRestoreScreen(navigator)",
+    ),
+    (
+        "Developer.kt",
+        "NextDeveloperScreen.kt",
+        "DeveloperScreen",
+        "NextDeveloperScreen(navigator)",
+    ),
+    (
+        "AppProfile.kt",
+        "NextAppProfileScreen.kt",
+        "AppProfileScreen",
+        "NextAppProfileScreen(navigator, appInfo)",
+    ),
+    (
+        "Template.kt",
+        "NextTemplateScreen.kt",
+        "AppProfileTemplateScreen",
+        "NextTemplateScreen(navigator, editorResult, onEditorResultHandled)",
+    ),
+    (
+        "TemplateEditor.kt",
+        "NextTemplateEditorScreen.kt",
+        "TemplateEditorScreen",
+        "NextTemplateEditorScreen(navigator, initialTemplate, readOnly)",
+    ),
+]
+
+import_line = "import id.thre.ui.isNextHomeStyle"
+
+def find_fn_body_open(text: str, fn_name: str):
+    m = re.search(rf"\bfun\s+{re.escape(fn_name)}\s*\(", text)
+    if not m:
+        return None
+    i = m.end() - 1
+    depth = 0
+    while i < len(text):
+        ch = text[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                brace = text.find("{", i + 1)
+                return brace + 1 if brace != -1 else None
+        i += 1
+    return None
+
+for src_name, next_name, fn_name, next_call in targets:
+    src_path = os.path.join(screen_dir, src_name)
+    next_path = os.path.join(screen_dir, next_name)
+
+    if not os.path.exists(next_path):
+        print(f"  [SKIP] {src_name} ({next_name} not found)")
+        continue
+    if not os.path.exists(src_path):
+        print(f"  [SKIP] {src_name} (upstream file not found)")
+        continue
+
+    content = open(src_path, "r", encoding="utf-8").read()
+    changed = False
+
+    if import_line not in content:
+        pkg_match = re.search(r"^(package\s+[^\n]+\n)", content, re.MULTILINE)
+        if pkg_match:
+            pos = pkg_match.end()
+            content = content[:pos] + f"\n{import_line}\n" + content[pos:]
+            changed = True
+
+    redirect_line = f"    if (isNextHomeStyle()) {{ {next_call}; return }}"
+    if next_call not in content:
+        pos = find_fn_body_open(content, fn_name)
+        if pos is not None:
+            content = content[:pos] + f"\n{redirect_line}\n" + content[pos:]
+            changed = True
+            print(f"  [OK] {src_name} -> {next_call}")
+        else:
+            print(f"  [WARN] {src_name}: signature fun {fn_name}(...) not found")
+            continue
+    else:
+        print(f"  [SKIP] {src_name} (already patched)")
+
+    if changed:
+        open(src_path, "w", encoding="utf-8").write(content)
+EOF
+fi
+
 # 8.6. Patch MainActivity.kt (Fix Wallpaper BG: import Color & Scaffold containerColor = Color.Transparent)
 MAIN_ACTIVITY_KT="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/MainActivity.kt"
 if [ -f "$MAIN_ACTIVITY_KT" ]; then
