@@ -31,7 +31,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,6 +83,7 @@ import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Vaccines
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
@@ -92,6 +95,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -117,7 +121,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -458,7 +464,17 @@ private fun resolveSubContentColor(baseColor: Color, config: NextVisualConfig): 
     return if (config.hasCustomBg) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private fun extractDefaultCodename(versionName: String): String {
+    val clean = versionName.trim()
+    if (clean.isEmpty()) return "Unknown"
+    val hashMatch = Regex("""(?:^|[-_.]g?)([0-9a-fA-F]{7,12})$""").find(clean)
+    if (hashMatch != null) return hashMatch.groupValues[1].take(7)
+    val afterDash = clean.substringAfterLast('-', "").trim().removePrefix("g")
+    if (afterDash.isNotEmpty()) return afterDash.take(12)
+    return clean.take(12)
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun NextStatusCard(
     kernelVersionParam: KernelVersion,
@@ -481,6 +497,20 @@ private fun NextStatusCard(
     val contentColor = resolveContentColor(rawStatusColor, config)
     val iconBadgeBg = if (config.hasCustomBg) Color.White.copy(alpha = 0.18f) else contentColorFor(rawStatusColor)
     val iconBadgeFg = if (config.hasCustomBg) Color.White else rawStatusColor
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    }
+    val defaultCodename = remember(context) {
+        extractDefaultCodename(getManagerVersion(context).first)
+    }
+    var customCodename by remember {
+        mutableStateOf(prefs.getString("home_codename", "")?.trim().orEmpty())
+    }
+    val displayedCodename = customCodename.ifBlank { defaultCodename }
+    var showCodenameDialog by remember { mutableStateOf(false) }
+    var codenameDraft by remember { mutableStateOf("") }
 
     Card(
         shape = shape,
@@ -551,7 +581,6 @@ private fun NextStatusCard(
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 } else {
                     Surface(
-                        onClick = onClickTerminal,
                         shape = RoundedCornerShape(10.dp),
                         color = if (config.hasCustomBg) {
                             Color.White.copy(alpha = 0.12f)
@@ -561,7 +590,17 @@ private fun NextStatusCard(
                         border = BorderStroke(
                             0.5.dp,
                             NextHomeGeminiPurple.copy(alpha = 0.45f)
-                        )
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .combinedClickable(
+                                onClick = onClickTerminal,
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    codenameDraft = displayedCodename
+                                    showCodenameDialog = true
+                                }
+                            )
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -573,7 +612,7 @@ private fun NextStatusCard(
                             )
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                text = "Helium",
+                                text = displayedCodename,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (config.hasCustomBg) Color.White else MaterialTheme.colorScheme.onSurface
@@ -721,6 +760,64 @@ private fun NextStatusCard(
             }
             }
         }
+    }
+
+    if (showCodenameDialog) {
+        AlertDialog(
+            onDismissRequest = { showCodenameDialog = false },
+            title = { Text("Rename Codename") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = codenameDraft,
+                        onValueChange = { if (it.length <= 24) codenameDraft = it },
+                        singleLine = true,
+                        placeholder = { Text(defaultCodename) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = "Default: $defaultCodename",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val cleaned = codenameDraft.trim()
+                        if (cleaned.isEmpty() || cleaned == defaultCodename) {
+                            prefs.edit().remove("home_codename").apply()
+                            customCodename = ""
+                        } else {
+                            prefs.edit().putString("home_codename", cleaned).apply()
+                            customCodename = cleaned
+                        }
+                        showCodenameDialog = false
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (customCodename.isNotBlank()) {
+                        TextButton(
+                            onClick = {
+                                prefs.edit().remove("home_codename").apply()
+                                customCodename = ""
+                                showCodenameDialog = false
+                            }
+                        ) {
+                            Text("Reset")
+                        }
+                    }
+                    TextButton(onClick = { showCodenameDialog = false }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            }
+        )
     }
 }
 
