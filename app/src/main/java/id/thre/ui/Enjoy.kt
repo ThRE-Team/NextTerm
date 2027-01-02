@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LineWeight
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.RoundedCorner
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.ZoomIn
@@ -76,7 +77,6 @@ fun Enjoy(
 
     NextCard(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 20.dp,
         border = cardBorder
     ) {
         Column(
@@ -304,6 +304,9 @@ fun EnjoyCustomizationSection() {
     var borderWidthDp by remember {
         mutableFloatStateOf(prefs.getFloat("border_width", 1.0f).coerceIn(0.5f, 3.0f))
     }
+    var cardCornerDp by remember {
+        mutableFloatStateOf(prefs.getFloat("card_corner_radius", 20f).coerceIn(0f, 33f))
+    }
     var borderColorSolid by remember { mutableIntStateOf(prefs.getInt("border_color_solid", 0)) }
     var isBorderGradient by remember { mutableStateOf(prefs.getBoolean("border_gradient", false)) }
     var borderGradTop by remember { mutableStateOf(prefs.getBoolean("border_grad_top", true)) }
@@ -359,6 +362,7 @@ fun EnjoyCustomizationSection() {
                 "bg_color_right" -> bgColorRight = sp.getInt("bg_color_right", 0)
                 "border_style" -> borderStyle = sp.getString("border_style", "default") ?: "default"
                 "border_width" -> borderWidthDp = sp.getFloat("border_width", 1.0f).coerceIn(0.5f, 3.0f)
+                "card_corner_radius" -> cardCornerDp = sp.getFloat("card_corner_radius", 20f).coerceIn(0f, 33f)
                 "border_color_solid" -> borderColorSolid = sp.getInt("border_color_solid", 0)
                 "border_gradient" -> isBorderGradient = sp.getBoolean("border_gradient", false)
                 "border_grad_top" -> borderGradTop = sp.getBoolean("border_grad_top", true)
@@ -1126,6 +1130,14 @@ fun EnjoyCustomizationSection() {
                 )
             }
 
+            EnjoyCornerRadiusSlider(
+                radiusDp = cardCornerDp,
+                onValueChange = { nextDp ->
+                    cardCornerDp = nextDp
+                    prefs.edit { putFloat("card_corner_radius", nextDp) }
+                }
+            )
+
             EnjoyUiScaleSlider(
                 scale = uiScale,
                 onValueChange = { nextScale ->
@@ -1445,6 +1457,52 @@ private fun EnjoyUiScaleSlider(
             },
             valueRange = 0.8f..1.2f,
             steps = 7,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun EnjoyCornerRadiusSlider(
+    radiusDp: Float,
+    onValueChange: (Float) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.RoundedCorner,
+                    contentDescription = "Corner Radius",
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Corner Radius",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Text(
+                text = "${radiusDp.roundToInt()} dp",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Slider(
+            value = radiusDp,
+            onValueChange = { raw ->
+                onValueChange(raw.roundToInt().toFloat().coerceIn(0f, 33f))
+            },
+            valueRange = 0f..33f,
+            steps = 32,
             modifier = Modifier.fillMaxWidth()
         )
     }

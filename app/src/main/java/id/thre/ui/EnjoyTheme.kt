@@ -81,6 +81,7 @@ data class NextVisualConfig(
     val backgroundMode: String = "default",
     val borderStyle: String = "default",
     val borderWidthDp: Float = 1.0f,
+    val cardCornerDp: Float = 20f,
     val wallpaperVersion: Long = 0L,
     val wallpaperOpacity: Float = 0.60f,
     val surfaceOpacity: Float = 0.75f,
@@ -288,6 +289,7 @@ fun rememberNextVisualConfig(): NextVisualConfig {
         val bgMode = prefs.getString("background_mode", "default") ?: "default"
         val bStyle = prefs.getString("border_style", "default") ?: "default"
         val bWidth = prefs.getFloat("border_width", 1.0f).coerceIn(0.5f, 3.0f)
+        val cRadius = prefs.getFloat("card_corner_radius", 20f).coerceIn(0f, 33f)
         val wVer = prefs.getLong("wallpaper_version", 0L)
         val wOpacity = prefs.getFloat("wallpaper_opacity", 0.60f).coerceIn(0f, 1f)
         val sOpacity = prefs.getFloat("card_opacity", 0.75f).coerceIn(0f, 1f)
@@ -350,6 +352,7 @@ fun rememberNextVisualConfig(): NextVisualConfig {
             backgroundMode = bgMode,
             borderStyle = bStyle,
             borderWidthDp = bWidth,
+            cardCornerDp = cRadius,
             wallpaperVersion = wVer,
             wallpaperOpacity = wOpacity,
             surfaceOpacity = sOpacity,
@@ -498,10 +501,23 @@ fun EnjoyTheme(
         )
     }
 
+    val resolvedShapes = remember(visualConfig.cardCornerDp) {
+        if (visualConfig.cardCornerDp == 20f) {
+            EnjoyShapes
+        } else {
+            val r = visualConfig.cardCornerDp
+            Shapes(
+                medium = RoundedCornerShape((r * 0.8f).coerceIn(0f, 33f).dp),
+                large = RoundedCornerShape(r.coerceIn(0f, 33f).dp),
+                extraLarge = RoundedCornerShape((r * 1.2f).coerceIn(0f, 33f).dp)
+            )
+        }
+    }
+
     CompositionLocalProvider(LocalDensity provides scaledDensity) {
         MaterialTheme(
             colorScheme = themedColorScheme,
-            shapes = EnjoyShapes,
+            shapes = resolvedShapes,
             content = content
         )
     }
@@ -761,9 +777,15 @@ fun NextBackgroundBox(
 }
 
 @Composable
+fun rememberNextCornerRadius(defaultDp: Dp = 20.dp): Dp {
+    val config = rememberNextVisualConfig()
+    return if (config.cardCornerDp == 20f) defaultDp else config.cardCornerDp.dp
+}
+
+@Composable
 fun NextCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp? = null,
     border: BorderStroke? = rememberNextBorder(),
     containerColor: Color? = null,
     contentColor: Color? = null,
@@ -771,7 +793,7 @@ fun NextCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val config = rememberNextVisualConfig()
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = RoundedCornerShape(if (cornerRadius == null || cornerRadius == 20.dp) config.cardCornerDp.dp else cornerRadius)
     val resolvedContainerColor = containerColor ?: if (config.hasCustomBg) {
         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = config.surfaceOpacity)
     } else {
