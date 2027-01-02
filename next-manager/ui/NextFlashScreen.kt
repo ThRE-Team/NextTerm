@@ -59,6 +59,7 @@ import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextTopBar
 import id.thre.ui.NextTopBarStyle
 import id.thre.ui.rememberNextBorder
+import id.thre.ui.rememberNextCornerRadius
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -298,7 +299,7 @@ fun NextFlashScreen(
             ) {
                 Card(
                     modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(rememberNextCornerRadius(24.dp)),
                     border = border,
                     colors = CardDefaults.cardColors(containerColor = consoleBg)
                 ) {

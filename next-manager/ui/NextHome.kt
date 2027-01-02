@@ -178,6 +178,7 @@ import id.thre.ui.NextHomeTopBar
 import id.thre.ui.NextVisualConfig
 import id.thre.ui.enjoyIconBrush
 import id.thre.ui.rememberNextBorder
+import id.thre.ui.rememberNextCornerRadius
 import id.thre.ui.rememberNextIconColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -448,7 +449,7 @@ fun NextHomeScreen(navigator: DestinationsNavigator) {
                 )
 
                 NextIssueReportCard(
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = RoundedCornerShape(rememberNextCornerRadius(28.dp)),
                     config = config,
                     border = border
                 )
@@ -496,7 +497,7 @@ private fun NextStatusCard(
     uapiVerParam: Int? = null,
     lkmModeParam: Boolean?,
     ksuVersionTagParam: String? = null,
-    shape: Shape = MaterialTheme.shapes.extraLarge,
+    shape: Shape = RoundedCornerShape(rememberNextCornerRadius(28.dp)),
     config: NextVisualConfig,
     border: BorderStroke?,
     onClickInstall: () -> Unit = {},
@@ -594,8 +595,11 @@ private fun NextStatusCard(
                 if (ksuVersionParam == null) {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 } else {
+                    val codenameShape = RoundedCornerShape(
+                        if (config.cardCornerDp == 20f) 10.dp else (config.cardCornerDp * 0.5f).dp
+                    )
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = codenameShape,
                         color = if (config.hasCustomBg) {
                             Color.White.copy(alpha = 0.12f)
                         } else {
@@ -606,7 +610,7 @@ private fun NextStatusCard(
                             NextHomeGeminiPurple.copy(alpha = 0.45f)
                         ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(codenameShape)
                             .combinedClickable(
                                 onClick = onClickTerminal,
                                 onLongClick = {
@@ -842,7 +846,9 @@ private fun NextSuperuserCard(
     onClick: (() -> Unit)? = null
 ) {
     val count = remember(LocalNavigationTabActive.current) { getSuperuserCount() }
-    val shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 28.dp, topEnd = 8.dp, bottomEnd = 8.dp)
+    val outerCorner = if (config.cardCornerDp == 20f) 28.dp else config.cardCornerDp.dp
+    val innerCorner = if (config.cardCornerDp == 20f) 8.dp else (outerCorner * 0.25f).coerceAtMost(8.dp)
+    val shape = RoundedCornerShape(topStart = innerCorner, bottomStart = outerCorner, topEnd = innerCorner, bottomEnd = innerCorner)
     val baseColor = MaterialTheme.colorScheme.secondaryContainer
     val containerColor = resolveContainerColor(baseColor, config)
     val contentColor = if (config.hasCustomBg) Color.White else MaterialTheme.colorScheme.onSecondaryContainer
@@ -925,7 +931,9 @@ private fun NextModuleCard(
         }
     }
 
-    val shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 8.dp, bottomEnd = 28.dp)
+    val outerCorner = if (config.cardCornerDp == 20f) 28.dp else config.cardCornerDp.dp
+    val innerCorner = if (config.cardCornerDp == 20f) 8.dp else (outerCorner * 0.25f).coerceAtMost(8.dp)
+    val shape = RoundedCornerShape(topStart = innerCorner, bottomStart = innerCorner, topEnd = innerCorner, bottomEnd = outerCorner)
     val baseColor = MaterialTheme.colorScheme.secondaryContainer
     val containerColor = resolveContainerColor(baseColor, config)
     val contentColor = if (config.hasCustomBg) Color.White else MaterialTheme.colorScheme.onSecondaryContainer
@@ -1043,8 +1051,9 @@ private fun NextUpdateCard(
         val containerColor = resolveContainerColor(baseColor, config)
         val contentColor = if (config.hasCustomBg) Color.White else MaterialTheme.colorScheme.onTertiaryContainer
 
+        val updateCardShape = RoundedCornerShape(rememberNextCornerRadius(28.dp))
         Card(
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = updateCardShape,
             border = border,
             colors = CardDefaults.cardColors(
                 containerColor = containerColor,
@@ -1052,7 +1061,7 @@ private fun NextUpdateCard(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.extraLarge)
+                .clip(updateCardShape)
                 .clickable {
                     if (changelog.isEmpty()) {
                         uriHandler.openUri(newVersionUrl)
@@ -1176,7 +1185,7 @@ private fun NextWarningCard(
     val contentColor = resolveContentColor(baseColor, config)
 
     Card(
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RoundedCornerShape(rememberNextCornerRadius(28.dp)),
         border = border,
         colors = CardDefaults.cardColors(
             containerColor = containerColor,
@@ -1313,7 +1322,7 @@ private fun NextInfoCard(
     val iconTint = rememberNextIconColor()
 
     Card(
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RoundedCornerShape(rememberNextCornerRadius(28.dp)),
         border = border,
         colors = CardDefaults.cardColors(
             containerColor = containerColor,
@@ -1495,7 +1504,7 @@ private fun NextInfoCard(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NextIssueReportCard(
-    shape: Shape = MaterialTheme.shapes.extraLarge,
+    shape: Shape = RoundedCornerShape(rememberNextCornerRadius(28.dp)),
     config: NextVisualConfig,
     border: BorderStroke?
 ) {

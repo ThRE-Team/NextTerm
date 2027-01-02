@@ -156,9 +156,9 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-private val NextSettingsGroupTopShape = stackShape(isFirst = true)
-private val NextSettingsGroupMiddleShape = stackShape()
-private val NextSettingsGroupBottomShape = stackShape(isLast = true)
+private val NextSettingsGroupTopShape get() = stackShape(isFirst = true)
+private val NextSettingsGroupMiddleShape get() = stackShape()
+private val NextSettingsGroupBottomShape get() = stackShape(isLast = true)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
