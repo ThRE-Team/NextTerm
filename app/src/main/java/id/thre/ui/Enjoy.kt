@@ -98,7 +98,7 @@ fun Enjoy(
                             onOpenBackup()
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(rememberNextCornerRadius(14.dp))
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Archive,
@@ -633,7 +633,7 @@ fun EnjoyCustomizationSection() {
                 OutlinedButton(
                     onClick = { imagePickerLauncher.launch("image/*") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(rememberNextCornerRadius(12.dp))
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Image,

@@ -488,6 +488,126 @@ for src_name, next_name, fn_name, next_call in targets:
 EOF
 fi
 
+# 8.5.3. Patch stackShape() agar mengikuti Corner Radius dari EnjoyTheme
+COMP_DIR="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/component"
+if [ -d "$COMP_DIR" ]; then
+    echo "Patching stackShape() for EnjoyTheme corner radius..."
+    COMP_DIR="$COMP_DIR" python3 - << 'EOF'
+import os
+import re
+
+comp_dir = os.environ["COMP_DIR"]
+marker = "// enjoy-corner-patched"
+import_line = "import id.thre.ui.rememberNextCornerRadius"
+
+patched_any = False
+
+for fname in sorted(os.listdir(comp_dir)):
+    if not fname.endswith(".kt"):
+        continue
+    fpath = os.path.join(comp_dir, fname)
+    content = open(fpath, "r", encoding="utf-8").read()
+    if "fun stackShape(" not in content:
+        continue
+    if marker in content:
+        print(f"  [SKIP] {fname} (already patched)")
+        patched_any = True
+        continue
+
+    changed = False
+
+    # 1. Pastikan import rememberNextCornerRadius ada
+    if import_line not in content:
+        pkg_match = re.search(r"^(package\s+[^\n]+\n)", content, re.MULTILINE)
+        if pkg_match:
+            pos = pkg_match.end()
+            content = content[:pos] + f"\n{import_line}\n" + content[pos:]
+            changed = True
+
+    # 2. Cari fun stackShape(isFirst: Boolean = ..., isLast: Boolean = ...)
+    fn_match = re.search(
+        r"((?:@Composable\s*\n\s*)?fun\s+stackShape\s*\(\s*isFirst\s*:\s*Boolean\s*=\s*false\s*,\s*isLast\s*:\s*Boolean\s*=\s*false\s*\)\s*(?::\s*[\w.]+)?\s*)",
+        content,
+    )
+    if not fn_match:
+        print(f"  [WARN] {fname}: signature fun stackShape(isFirst, isLast) not matched")
+        continue
+
+    start = fn_match.start()
+    end = fn_match.end()
+    sig = fn_match.group(1)
+
+    # Tambahkan @Composable jika belum ada
+    if "@Composable" not in sig:
+        sig = "@Composable\n" + sig.lstrip()
+
+    # Tangani body berupa block '{ ... }' atau expression '= ...'
+    rest = content[end:]
+    if rest.lstrip().startswith("{"):
+        brace_idx = content.index("{", end)
+        depth = 0
+        i = brace_idx
+        while i < len(content):
+            if content[i] == "{":
+                depth += 1
+            elif content[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    close_idx = i
+                    break
+            i += 1
+        else:
+            print(f"  [WARN] {fname}: closing brace for stackShape not found")
+            continue
+
+        new_body = (
+            "{\n"
+            f"    {marker}\n"
+            "    val outer = rememberNextCornerRadius(24.dp)\n"
+            "    val inner = if (outer == 24.dp) 4.dp else (outer * 0.25f).coerceAtMost(8.dp)\n"
+            "    return androidx.compose.foundation.shape.RoundedCornerShape(\n"
+            "        topStart = if (isFirst) outer else inner,\n"
+            "        topEnd = if (isFirst) outer else inner,\n"
+            "        bottomStart = if (isLast) outer else inner,\n"
+            "        bottomEnd = if (isLast) outer else inner,\n"
+            "    )\n"
+            "}"
+        )
+        content = content[:start] + sig + new_body + content[close_idx + 1:]
+        changed = True
+    elif rest.lstrip().startswith("="):
+        line_end = content.find("\n", end)
+        if line_end == -1:
+            line_end = len(content)
+        new_body = (
+            "{\n"
+            f"    {marker}\n"
+            "    val outer = rememberNextCornerRadius(24.dp)\n"
+            "    val inner = if (outer == 24.dp) 4.dp else (outer * 0.25f).coerceAtMost(8.dp)\n"
+            "    return androidx.compose.foundation.shape.RoundedCornerShape(\n"
+            "        topStart = if (isFirst) outer else inner,\n"
+            "        topEnd = if (isFirst) outer else inner,\n"
+            "        bottomStart = if (isLast) outer else inner,\n"
+            "        bottomEnd = if (isLast) outer else inner,\n"
+            "    )\n"
+            "}"
+        )
+        content = content[:start] + sig + new_body + content[line_end:]
+        changed = True
+    else:
+        print(f"  [WARN] {fname}: unsupported stackShape body format")
+        continue
+
+    if changed:
+        open(fpath, "w", encoding="utf-8").write(content)
+        print(f"  [OK] {fname} -> stackShape() patched")
+        patched_any = True
+
+if not patched_any:
+    print("  [SKIP] fun stackShape() not found in ui/component")
+EOF
+fi
+
 # 8.6. Patch MainActivity.kt (Fix Wallpaper BG: import Color & Scaffold containerColor = Color.Transparent)
 MAIN_ACTIVITY_KT="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/MainActivity.kt"
 if [ -f "$MAIN_ACTIVITY_KT" ]; then

@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -242,6 +243,8 @@ private fun ColorScheme.toEnjoyAmoled(): ColorScheme = copy(
 )
 
 private val EnjoyShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(32.dp)
@@ -507,6 +510,8 @@ fun EnjoyTheme(
         } else {
             val r = visualConfig.cardCornerDp
             Shapes(
+                extraSmall = RoundedCornerShape((r * 0.25f).coerceIn(0f, 33f).dp),
+                small = RoundedCornerShape((r * 0.5f).coerceIn(0f, 33f).dp),
                 medium = RoundedCornerShape((r * 0.8f).coerceIn(0f, 33f).dp),
                 large = RoundedCornerShape(r.coerceIn(0f, 33f).dp),
                 extraLarge = RoundedCornerShape((r * 1.2f).coerceIn(0f, 33f).dp)
@@ -776,6 +781,14 @@ fun NextBackgroundBox(
     }
 }
 
+fun nextBarShape(cardCornerDp: Float): Shape {
+    return if (cardCornerDp == 20f) {
+        CircleShape
+    } else {
+        RoundedCornerShape(cardCornerDp.coerceIn(0f, 33f).dp)
+    }
+}
+
 @Composable
 fun rememberNextCornerRadius(defaultDp: Dp = 20.dp): Dp {
     val config = rememberNextVisualConfig()
@@ -936,7 +949,7 @@ fun NextTopBar(
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                shape = CircleShape,
+                shape = nextBarShape(config.cardCornerDp),
                 color = pillColor,
                 contentColor = contentTint,
                 border = pillBorder
@@ -1026,7 +1039,7 @@ fun NextTopBar(
                 title = {
                     if (isSearching && hasSearch) {
                         Surface(
-                            shape = CircleShape,
+                            shape = nextBarShape(config.cardCornerDp),
                             color = pillColor,
                             contentColor = pillContentColor,
                             border = pillBorder,
@@ -1064,7 +1077,7 @@ fun NextTopBar(
                 navigationIcon = {
                     if (onBack != null && !isSearching) {
                         Surface(
-                            shape = CircleShape,
+                            shape = nextBarShape(config.cardCornerDp),
                             color = pillColor,
                             contentColor = pillContentColor,
                             border = pillBorder,
@@ -1086,7 +1099,7 @@ fun NextTopBar(
                 actions = {
                     if (!isSearching && hasRightContent) {
                         Surface(
-                            shape = CircleShape,
+                            shape = nextBarShape(config.cardCornerDp),
                             color = pillColor,
                             contentColor = pillContentColor,
                             border = pillBorder,
@@ -1277,7 +1290,7 @@ fun NextHomeTopBar(
         },
         actions = {
             Surface(
-                shape = CircleShape,
+                shape = nextBarShape(config.cardCornerDp),
                 color = pillColor,
                 contentColor = pillContentColor,
                 border = pillBorder,
