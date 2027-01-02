@@ -488,7 +488,7 @@ for src_name, next_name, fn_name, next_call in targets:
 EOF
 fi
 
-# 8.5.3. Patch stackShape() agar mengikuti Corner Radius dari EnjoyTheme
+# 8.5.3. Patch stackShape() agar mengikuti Corner Radius dari EnjoyTheme (non-@Composable)
 COMP_DIR="$KSU_MANAGER/app/src/main/java/com/rifsxd/ksunext/ui/component"
 if [ -d "$COMP_DIR" ]; then
     echo "Patching stackShape() for EnjoyTheme corner radius..."
@@ -498,7 +498,7 @@ import re
 
 comp_dir = os.environ["COMP_DIR"]
 marker = "// enjoy-corner-patched"
-import_line = "import id.thre.ui.rememberNextCornerRadius"
+import_line = "import id.thre.ui.EnjoyVisualState"
 
 patched_any = False
 
@@ -516,7 +516,6 @@ for fname in sorted(os.listdir(comp_dir)):
 
     changed = False
 
-    # 1. Pastikan import rememberNextCornerRadius ada
     if import_line not in content:
         pkg_match = re.search(r"^(package\s+[^\n]+\n)", content, re.MULTILINE)
         if pkg_match:
@@ -524,9 +523,8 @@ for fname in sorted(os.listdir(comp_dir)):
             content = content[:pos] + f"\n{import_line}\n" + content[pos:]
             changed = True
 
-    # 2. Cari fun stackShape(isFirst: Boolean = ..., isLast: Boolean = ...)
     fn_match = re.search(
-        r"((?:@Composable\s*\n\s*)?fun\s+stackShape\s*\(\s*isFirst\s*:\s*Boolean\s*=\s*false\s*,\s*isLast\s*:\s*Boolean\s*=\s*false\s*\)\s*(?::\s*[\w.]+)?\s*)",
+        r"(fun\s+stackShape\s*\(\s*isFirst\s*:\s*Boolean\s*=\s*false\s*,\s*isLast\s*:\s*Boolean\s*=\s*false\s*\)\s*(?::\s*[\w.]+)?\s*)",
         content,
     )
     if not fn_match:
@@ -537,11 +535,21 @@ for fname in sorted(os.listdir(comp_dir)):
     end = fn_match.end()
     sig = fn_match.group(1)
 
-    # Tambahkan @Composable jika belum ada
-    if "@Composable" not in sig:
-        sig = "@Composable\n" + sig.lstrip()
+    new_body = (
+        "{\n"
+        f"    {marker}\n"
+        "    val raw = EnjoyVisualState.cardCornerDp\n"
+        "    val outer = if (raw == 20f) 24.dp else raw.dp\n"
+        "    val inner = if (raw == 20f) 4.dp else (outer * 0.25f).coerceAtMost(8.dp)\n"
+        "    return androidx.compose.foundation.shape.RoundedCornerShape(\n"
+        "        topStart = if (isFirst) outer else inner,\n"
+        "        topEnd = if (isFirst) outer else inner,\n"
+        "        bottomStart = if (isLast) outer else inner,\n"
+        "        bottomEnd = if (isLast) outer else inner,\n"
+        "    )\n"
+        "}"
+    )
 
-    # Tangani body berupa block '{ ... }' atau expression '= ...'
     rest = content[end:]
     if rest.lstrip().startswith("{"):
         brace_idx = content.index("{", end)
@@ -559,39 +567,12 @@ for fname in sorted(os.listdir(comp_dir)):
         else:
             print(f"  [WARN] {fname}: closing brace for stackShape not found")
             continue
-
-        new_body = (
-            "{\n"
-            f"    {marker}\n"
-            "    val outer = rememberNextCornerRadius(24.dp)\n"
-            "    val inner = if (outer == 24.dp) 4.dp else (outer * 0.25f).coerceAtMost(8.dp)\n"
-            "    return androidx.compose.foundation.shape.RoundedCornerShape(\n"
-            "        topStart = if (isFirst) outer else inner,\n"
-            "        topEnd = if (isFirst) outer else inner,\n"
-            "        bottomStart = if (isLast) outer else inner,\n"
-            "        bottomEnd = if (isLast) outer else inner,\n"
-            "    )\n"
-            "}"
-        )
         content = content[:start] + sig + new_body + content[close_idx + 1:]
         changed = True
     elif rest.lstrip().startswith("="):
         line_end = content.find("\n", end)
         if line_end == -1:
             line_end = len(content)
-        new_body = (
-            "{\n"
-            f"    {marker}\n"
-            "    val outer = rememberNextCornerRadius(24.dp)\n"
-            "    val inner = if (outer == 24.dp) 4.dp else (outer * 0.25f).coerceAtMost(8.dp)\n"
-            "    return androidx.compose.foundation.shape.RoundedCornerShape(\n"
-            "        topStart = if (isFirst) outer else inner,\n"
-            "        topEnd = if (isFirst) outer else inner,\n"
-            "        bottomStart = if (isLast) outer else inner,\n"
-            "        bottomEnd = if (isLast) outer else inner,\n"
-            "    )\n"
-            "}"
-        )
         content = content[:start] + sig + new_body + content[line_end:]
         changed = True
     else:

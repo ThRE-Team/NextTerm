@@ -1134,6 +1134,7 @@ fun EnjoyCustomizationSection() {
                 radiusDp = cardCornerDp,
                 onValueChange = { nextDp ->
                     cardCornerDp = nextDp
+                    EnjoyVisualState.cardCornerDp = nextDp
                     prefs.edit { putFloat("card_corner_radius", nextDp) }
                 }
             )

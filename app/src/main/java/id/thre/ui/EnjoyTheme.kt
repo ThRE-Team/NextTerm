@@ -77,6 +77,10 @@ val ThreTextSecondary = Color(0xFFB8C4D0)
 private val NextGeminiPurple = Color(0xFF9B72CB)
 private val NextGeminiPink = Color(0xFFD96570)
 
+object EnjoyVisualState {
+    var cardCornerDp by mutableFloatStateOf(20f)
+}
+
 data class NextVisualConfig(
     val isNextLayout: Boolean = false,
     val backgroundMode: String = "default",
@@ -293,6 +297,7 @@ fun rememberNextVisualConfig(): NextVisualConfig {
         val bStyle = prefs.getString("border_style", "default") ?: "default"
         val bWidth = prefs.getFloat("border_width", 1.0f).coerceIn(0.5f, 3.0f)
         val cRadius = prefs.getFloat("card_corner_radius", 20f).coerceIn(0f, 33f)
+        EnjoyVisualState.cardCornerDp = cRadius
         val wVer = prefs.getLong("wallpaper_version", 0L)
         val wOpacity = prefs.getFloat("wallpaper_opacity", 0.60f).coerceIn(0f, 1f)
         val sOpacity = prefs.getFloat("card_opacity", 0.75f).coerceIn(0f, 1f)
