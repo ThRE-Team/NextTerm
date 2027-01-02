@@ -714,8 +714,10 @@ fun NextBackgroundBox(
             }
             Modifier.background(solidColor)
         }
-    } else {
+    } else if (config.isNextLayout && config.backgroundMode == "wallpaper") {
         Modifier
+    } else {
+        Modifier.background(MaterialTheme.colorScheme.background)
     }
 
     Box(

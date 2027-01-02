@@ -106,6 +106,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -138,6 +139,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
+import com.rifsxd.ksunext.ui.LocalAmoledModeEnabled
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.component.LabelItem
@@ -152,6 +154,7 @@ import com.rifsxd.ksunext.ui.navigation.SettingScreenDestination
 import com.rifsxd.ksunext.ui.navigation.SuperUserScreenDestination
 import com.rifsxd.ksunext.ui.rememberScrollConnection
 import com.rifsxd.ksunext.KernelVersion
+import com.rifsxd.ksunext.ui.theme.ThemeSettings
 import com.rifsxd.ksunext.ui.util.checkNewVersion
 import com.rifsxd.ksunext.*
 import com.rifsxd.ksunext.getKernelVersion
@@ -169,6 +172,7 @@ import com.rifsxd.ksunext.ui.util.restartActivity
 import com.rifsxd.ksunext.ui.util.rootAvailable
 import com.rifsxd.ksunext.ui.viewmodel.ModuleViewModel
 import id.thre.ui.FELogoDual
+import id.thre.ui.EnjoyThemeBridge
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextHomeTopBar
 import id.thre.ui.NextVisualConfig
@@ -202,6 +206,16 @@ fun NextHomeScreen(navigator: DestinationsNavigator) {
 
     val scrollState = LocalScrollState.current
     val navBarEnabled = LocalNavBarEnabled.current
+    val amoledMode = LocalAmoledModeEnabled.current
+    val bridgeContext = LocalContext.current
+    DisposableEffect(amoledMode, bridgeContext) {
+        EnjoyThemeBridge.onAmoledChanged = { amoledMode?.value = it }
+        EnjoyThemeBridge.onUiScaleChanged = { ThemeSettings.updateUiScale(bridgeContext, it) }
+        onDispose {
+            EnjoyThemeBridge.onAmoledChanged = null
+            EnjoyThemeBridge.onUiScaleChanged = null
+        }
+    }
     val isNavBarHidden = (scrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         if (isNavBarHidden) 0.dp else 112.dp

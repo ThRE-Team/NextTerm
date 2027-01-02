@@ -404,6 +404,18 @@ targets = [
         "NextAppProfileScreen(navigator, appInfo)",
     ),
     (
+        "Flash.kt",
+        "NextFlashScreen.kt",
+        "FlashScreen",
+        "NextFlashScreen(navigator, flashIt)",
+    ),
+    (
+        "ThemeStyle.kt",
+        "NextThemeStyleScreen.kt",
+        "ThemeScreen",
+        "NextThemeStyleScreen(navigator)",
+    ),
+    (
         "Template.kt",
         "NextTemplateScreen.kt",
         "AppProfileTemplateScreen",

@@ -60,6 +60,11 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
+object EnjoyThemeBridge {
+    var onAmoledChanged: ((Boolean) -> Unit)? = null
+    var onUiScaleChanged: ((Float) -> Unit)? = null
+}
+
 @Composable
 fun Enjoy(
     onOpenBackup: (() -> Unit)? = null,
@@ -237,6 +242,7 @@ fun EnjoyAmoledToggleIcon(
             val next = !enableAmoled
             enableAmoled = next
             prefs.edit { putBoolean("enable_amoled", next) }
+            EnjoyThemeBridge.onAmoledChanged?.invoke(next)
         },
         modifier = modifier.size(36.dp)
     ) {
@@ -1125,6 +1131,7 @@ fun EnjoyCustomizationSection() {
                 onValueChange = { nextScale ->
                     uiScale = nextScale
                     prefs.edit { putFloat("theme_ui_scale", nextScale) }
+                    EnjoyThemeBridge.onUiScaleChanged?.invoke(nextScale)
                 }
             )
         }
