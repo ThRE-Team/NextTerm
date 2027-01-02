@@ -153,6 +153,8 @@ import id.thre.ui.EnjoyTheme
 import id.thre.ui.FELogo
 import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
+import id.thre.ui.nextBarShape
+import id.thre.ui.rememberNextCornerRadius
 import id.thre.ui.NextHomeTopBar
 import id.thre.ui.rememberNextBorder
 import id.thre.ui.rememberNextVisualConfig
@@ -1075,7 +1077,7 @@ private fun MainLauncherHomeScreen(
                 ) {
                     Surface(
                         onClick = { onNavigate(LauncherRoute.WEAVE) },
-                        shape = CircleShape,
+                        shape = nextBarShape(bgConfig.cardCornerDp),
                         border = cardBorder,
                         color = if (bgConfig.hasCustomBg) {
                             MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = bgConfig.surfaceOpacity)
@@ -1205,16 +1207,17 @@ private fun EditableLauncherModuleCard(
     modifier: Modifier = Modifier
 ) {
     val isCompactThreeCol = gridColumns >= 3
+    val tileCorner = rememberNextCornerRadius(if (isCompactThreeCol) 16.dp else 20.dp)
 
     NextCard(
-        cornerRadius = if (isCompactThreeCol) 16.dp else 20.dp,
+        cornerRadius = tileCorner,
         border = if (isEditMode) {
             BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.75f))
         } else {
             cardBorder
         },
         modifier = modifier
-            .clip(RoundedCornerShape(if (isCompactThreeCol) 16.dp else 20.dp))
+            .clip(RoundedCornerShape(tileCorner))
             .combinedClickable(
                 enabled = !isEditMode,
                 onClick = onClick,
