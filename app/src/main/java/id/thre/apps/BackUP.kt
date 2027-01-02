@@ -55,6 +55,7 @@ import id.thre.ui.NextBackgroundBox
 import id.thre.ui.NextCard
 import id.thre.ui.NextSearchTopBar
 import id.thre.ui.rememberNextBorder
+import id.thre.ui.rememberNextCornerRadius
 import id.thre.ui.rememberNextVisualConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -268,7 +269,7 @@ fun NextBackupScreen(
                 } else if (activeList.isEmpty()) {
                     item {
                         NextCard(
-                            cornerRadius = 20.dp,
+                            cornerRadius = rememberNextCornerRadius(20.dp),
                             border = cardBorder,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -855,7 +856,7 @@ private fun NextBackupModeSelector(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         NextCard(
-            cornerRadius = 20.dp,
+            cornerRadius = rememberNextCornerRadius(20.dp),
             border = if (!isShowingArchived) {
                 BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
             } else {
@@ -868,7 +869,7 @@ private fun NextBackupModeSelector(
             },
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(rememberNextCornerRadius(20.dp)))
                 .clickable { onSelectMode(false) }
         ) {
             Column(
@@ -921,7 +922,7 @@ private fun NextBackupModeSelector(
         }
 
         NextCard(
-            cornerRadius = 20.dp,
+            cornerRadius = rememberNextCornerRadius(20.dp),
             border = if (isShowingArchived) {
                 BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
             } else {
@@ -934,7 +935,7 @@ private fun NextBackupModeSelector(
             },
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(rememberNextCornerRadius(20.dp)))
                 .clickable { onSelectMode(true) }
         ) {
             Column(
@@ -1008,11 +1009,11 @@ private fun NextBackupAppItemCard(
     val cleanTitle = if (isFrozen) app.appName.removePrefix("[FROZEN] ") else app.appName
 
     NextCard(
-        cornerRadius = 20.dp,
+        cornerRadius = rememberNextCornerRadius(20.dp),
         border = border,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(rememberNextCornerRadius(20.dp)))
             .clickable { onCardClick() }
     ) {
         Row(
